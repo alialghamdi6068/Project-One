@@ -40,3 +40,9 @@ test("server owner has authority over member hierarchy", async () => {
 test("parses room names introduced by 'its name is'", () => {
   assert.deepEqual(parseServerAction("أنشئ روم اسمه chat"), { action: "channelCreate", name: "chat", channelType: "text" });
 });
+
+test("ignores ASTRO mention and extracts the actual mentioned target", () => {
+  assert.deepEqual(parseServerAction("بند <@99999999999999999> <@12345678901234567>", "12345678901234568", ["99999999999999999"]), {
+    action: "ban", targetId: "12345678901234567"
+  });
+});
