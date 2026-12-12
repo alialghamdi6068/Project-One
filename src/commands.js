@@ -31,7 +31,25 @@ export const commandDefinitions = [
     c.addSubcommand(s => s.setName("list").setDescription("Show blacklisted servers"));
     return c;
   })(),
-  new SlashCommandBuilder().setName("servers").setDescription("List ASTRO servers (owner only)")
+  new SlashCommandBuilder().setName("servers").setDescription("List ASTRO servers (owner only)"),
+  (() => {
+    const c = new SlashCommandBuilder().setName("botmanager").setDescription("Owner-only ASTRO bot manager access");
+    c.addSubcommand(s => s.setName("add").setDescription("Add a bot manager")
+      .addUserOption(o => o.setName("user").setDescription("Discord user").setRequired(true)));
+    c.addSubcommand(s => s.setName("remove").setDescription("Remove a bot manager")
+      .addUserOption(o => o.setName("user").setDescription("Discord user").setRequired(true)));
+    c.addSubcommand(s => s.setName("list").setDescription("List bot managers"));
+    return c;
+  })(),
+  (() => {
+    const c = new SlashCommandBuilder().setName("botadmin").setDescription("Manage ASTRO bot admins");
+    c.addSubcommand(s => s.setName("add").setDescription("Add a bot admin")
+      .addUserOption(o => o.setName("user").setDescription("Discord user").setRequired(true)));
+    c.addSubcommand(s => s.setName("remove").setDescription("Remove a bot admin")
+      .addUserOption(o => o.setName("user").setDescription("Discord user").setRequired(true)));
+    c.addSubcommand(s => s.setName("list").setDescription("List bot admins"));
+    return c;
+  })()
 ];
 
 export const commandsJson = commandDefinitions.map(c => c.toJSON());
