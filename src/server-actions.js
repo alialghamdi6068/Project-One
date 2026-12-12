@@ -1,0 +1,112 @@
+import { PermissionsBitField } from "discord.js";
+
+const FLAGS = PermissionsBitField.Flags;
+const mention = /<@!?(\d{17,20})>/;
+const roleMention = /<@&(\d{17,20})>/;
+const channelMention = /<#(\d{17,20})>/;
+
+function targetId(text, pattern = mention) {
+  return text.match(pattern)?.[1] ?? null;
+}
+
+function cleanName(value, max = 90) {
+  return String(value ?? "").trim().replace(/^["'`]|["'`]$/g, "").replace(/\s+/g, "-")
+    .replace(/[^\p{L}\p{N}_-]/gu, "-").replace(/-+/g, "-").slice(0, max);
+}
+
+export function parseServerAction(content, currentChannelId) {
+  const text = String(content ?? "").trim();
+  if (!text || /^(?:لا|لا تسوي|لا تنفذ|don't|do not)\b/iu.test(text)) return null;
+
+  let match;
+  if (/(?:احذف|امسح|نظف|delete|purge|clear)\s*(?:آخر\s*)?(\d{1,3})\s*(?:رسالة|رسائل|messages?|msgs?)?/iu.test(text)) {
+    match = text.match(/(?:احذف|امسح|نظف|delete|purge|clear)\s*(?:آخر\s*)?(\d{1,3})/iu);
+    const count = Number(match[1]);
+    return count >= 1 && count <= 100 ? { action: "purge", count } : null;
+  }
+
+  if (/(?:تايم\s*اوت|timeout|mute)/iu.test(text)) {
+    const userId = targetId(text);
+    const duration = text.match(/(\d{1,5})\s*(m|min|minutes?|دقيقة|دقايق|h|hours?|ساعة|ساعات|d|days?|يوم|ايام)/iu);
+    if (!userId || !duration) return null;
+    const unit = duration[2].toLowerCase();
+    const factor = /^(?:m|min|minutes?|دقيقة|دقايق)$/iu.test(unit) ? 60000 :
+      /^(?:h|hours?|ساعة|ساعات)$/iu.test(unit) ? 3600000 : 86400000;
+    const durationMs = Number(duration[1]) * factor;
+    return durationMs >= 60000 && durationMs <= 28 * 86400000 ? { action: "timeout", targetId: userId, durationMs } : null;
+  }
+  if (/(?:بند|ابند|احظر|حظر|ban)/iu.test(text)) {
+    const userId = targetId(text);
+    return userId ? { action: "ban", targetId: userId } : null;
+  }
+  if (/(?:اطرد|طرد|kick)/iu.test(text)) {
+    const userId = targetId(text);
+    return userId ? { action: "kick", targetId: userId } : null;
+  }
+
+  if (/(?:انشئ|أنشئ|سو|سوي|create)\s+(?:روم|قناة|channel)/iu.test(text)) {
+    const name = cleanName(text.replace(/^.*?(?:روم|قناة|channel)\s*/iu, "").split(/\s+(?:نوعه|type)\s+/iu)[0]);
+    if (!name) return null;
+    return { action: "channelCreate", name, channelType: /(?:صوتي|فويس|voice)/iu.test(text) ? "voice" : "text" };
+  }
+  if (/(?:احذف|امسح|delete)\s+(?:الروم|القناة|روم|قناة|channel)/iu.test(text)) {
+    const id = targetId(text, channelMention) ?? currentChannelId;
+    return id ? { action: "channelDelete", channelId: id } : null;
+  }
+  if (/(?:غير|غيّر|سم|rename)\s+(?:اسم\s+)?(?:الروم|القناة|روم|قناة|channel)/iu.test(text)) {
+    const id = targetId(text, channelMention) ?? currentChannelId;
+    const name = cleanName(text.split(/(?:إلى|الى|لـ|to)\s*/iu).at(-1));
+    return id && name ? { action: "channelRename", channelId: id, name } : null;
+  }
+  if (/(?:اقفل|قفل|افتح|فك\s+القفل|lock|unlock)\s+(?:(?:الروم|القناة|روم|قناة|channel)\s*)?/iu.test(text)) {
+    const locked = /(?:اقفل|قفل|lock)/iu.test(text);
+    const id = targetId(text, channelMention) ?? currentChannelId;
+    return id ? { action: locked ? "channelLock" : "channelUnlock", channelId: id } : null;
+  }
+  if (/(?:slowmode|slow\s*mode|بطء)/iu.test(text)) {
+    const seconds = Number(text.match(/(\d{1,3})\s*(?:ث|ثانية|ثواني|s|sec|seconds?)/iu)?.[1] ?? 0);
+    const id = targetId(text, channelMention) ?? currentChannelId;
+    return id && seconds >= 0 && seconds <= 21600 ? { action: "slowmode", channelId: id, seconds } : null;
+  }
+
+  if (/(?:انشئ|أنشئ|سو|سوي|create)\s+(?:رتبة|رول|role)/iu.test(text)) {
+    const name = cleanName(text.replace(/^.*?(?:رتبة|رول|role)\s*/iu, "").split(/\s+(?:لون|color)\s+/iu)[0]);
+    return name ? { action: "roleCreate", name } : null;
+  }
+  if (/(?:احذف|امسح|delete)\s+(?:الرتبة|رتبة|الرول|رول|role)/iu.test(text)) {
+    const id = targetId(text, roleMention);
+    return id ? { action: "roleDelete", roleId: id } : null;
+  }
+  if (/(?:عط|اعط|أعط|ضيف|اضف|أضف|شيل|احذف|remove|add)\s+.*(?:رتبة|رول|role)/iu.test(text)) {
+    const userId = targetId(text);
+    const roleId = targetId(text, roleMention);
+    if (userId && roleId) {
+      const remove = /(?:شيل|احذف|remove)/iu.test(text);
+      return { action: remove ? "roleRemove" : "roleAdd", targetId: userId, roleId };
+    }
+  }
+  if (/(?:غير|غيّر|خل|خله|nickname|nick)\s+(?:اسم|لقب|نيك|nickname)?/iu.test(text)) {
+    const userId = targetId(text);
+    const name = cleanName(text.split(/(?:إلى|الى|لـ|to)\s*/iu).at(-1), 32);
+    if (userId && name) return { action: "nickname", targetId: userId, name };
+  }
+  return null;
+}
+
+export function permissionForAction(action) {
+  const map = {
+    ban: FLAGS.BanMembers, kick: FLAGS.KickMembers, timeout: FLAGS.ModerateMembers,
+    purge: FLAGS.ManageMessages, channelCreate: FLAGS.ManageChannels,
+    channelDelete: FLAGS.ManageChannels, channelRename: FLAGS.ManageChannels,
+    channelLock: FLAGS.ManageChannels, channelUnlock: FLAGS.ManageChannels,
+    slowmode: FLAGS.ManageChannels, roleCreate: FLAGS.ManageRoles,
+    roleDelete: FLAGS.ManageRoles, roleAdd: FLAGS.ManageRoles,
+    roleRemove: FLAGS.ManageRoles, nickname: FLAGS.ManageNicknames
+  };
+  return map[action] ?? null;
+}
+
+export function hasStrictlyHigherRole(actor, target) {
+  return Boolean(actor?.roles?.highest && target?.roles?.highest &&
+    actor.roles.highest.comparePositionTo(target.roles.highest) > 0);
+}
