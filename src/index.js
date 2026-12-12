@@ -75,7 +75,8 @@ const words = {
     rateLimited: "Slow down. Give me a moment before sending another request.",
     banSuccess: "The member has been banned.",
     banFailed: "I couldn't ban that member. Check my Ban Members permission and role access.",
-    banOwner: "The server owner cannot be banned."
+    banOwner: "The server owner cannot be banned.",
+    banSelf: "You cannot ban yourself."
   },
   ar: {
     noPermission: "تحتاج صلاحية Administrator عشان تستخدم الأمر ذا.",
@@ -103,7 +104,8 @@ const words = {
     rateLimited: "على مهلك، عطِني لحظة قبل ترسل طلب ثاني.",
     banSuccess: "تم حظر العضو.",
     banFailed: "ما قدرت أحظر العضو. تأكد من صلاحية Ban Members وترتيب الرتب.",
-    banOwner: "ما تقدر تحظر مالك السيرفر."
+    banOwner: "ما تقدر تحظر مالك السيرفر.",
+    banSelf: "ما تقدر تحظر نفسك."
   }
 };
 
@@ -222,6 +224,9 @@ async function onBan(interaction) {
   const reason = interaction.options.getString("reason")?.trim();
   if (user.id === interaction.guild.ownerId) {
     return interaction.reply({ content: tr(interaction.guildId, "banOwner"), ephemeral: true });
+  }
+  if (user.id === interaction.user.id) {
+    return interaction.reply({ content: tr(interaction.guildId, "banSelf"), ephemeral: true });
   }
   if (user.id === client.user.id) {
     return interaction.reply({ content: tr(interaction.guildId, "banFailed"), ephemeral: true });
