@@ -115,8 +115,14 @@ function connectPipe(index) {
 
   const pipePath = "\\\\?\\pipe\\discord-ipc-" + index;
   const candidate = net.createConnection(pipePath);
+  const onConnectError = () => {
+    candidate.destroy();
+    connectPipe(index + 1);
+  };
+  candidate.once("error", onConnectError);
 
   candidate.once("connect", () => {
+    candidate.removeListener("error", onConnectError);
     socket = candidate;
     socket.on("data", onData);
     socket.on("error", error => {
