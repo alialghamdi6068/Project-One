@@ -10,7 +10,7 @@ function targetFrom(text, ignoredUserIds = []) {
 
 export function parseModerationRequest(content, ignoredUserIds = []) {
   const text = String(content ?? "").trim();
-  if (!text || /(?:لا\s+(?:تحظر|تبند|تطرد|تعطيه\s+تايم)|don't\s+(?:ban|kick|timeout)|do\s+not\s+(?:ban|kick|timeout))/iu.test(text)) return null;
+  if (!text || /(?:لا\s+(?:تحذف|تمسح|تنظف|تحظر|تبند|تطرد|تعطيه\s+تايم)|don't\s+(?:ban|kick|timeout)|do\s+not\s+(?:ban|kick|timeout))/iu.test(text)) return null;
 
   if (/(?:احذف|امسح|نظف|delete|purge|clear)\s*(?:آخر\s*)?(\d{1,3})\s*(?:رسالة|رسائل|messages?|msgs?)?/iu.test(text)) {
     const match = text.match(/(?:احذف|امسح|نظف|delete|purge|clear)\s*(?:آخر\s*)?(\d{1,3})\s*(?:رسالة|رسائل|messages?|msgs?)?/iu);
