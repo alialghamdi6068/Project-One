@@ -458,7 +458,10 @@ async function handleConversationalModeration(message) {
     }
     let target = null;
     let role = null;
-    if (action.targetId) {
+    if (action.targetId && action.action === "unban") {
+      const banned = await message.guild.bans.fetch(action.targetId).catch(() => null);
+      if (!banned) return { error: "العضو ذا مو موجود في قائمة المحظورين." };
+    } else if (action.targetId) {
       target = await message.guild.members.fetch(action.targetId).catch(() => null);
       if (!target) return { error: "ما لقيت العضو ذا داخل السيرفر." };
       if ([message.guild.ownerId, message.author.id, client.user.id].includes(target.id)) {
@@ -489,6 +492,12 @@ async function handleConversationalModeration(message) {
       case "ban":
         await message.guild.members.ban(target.id, { reason });
         return "أبشر بي، تم حظر " + target.user.tag + ".";
+      case "unban":
+        await message.guild.members.unban(action.targetId, reason);
+        return "أبشر بي، فكيت الحظر عن العضو.";
+      case "timeoutRemove":
+        await target.timeout(null, reason);
+        return "أبشر بي، شلت التايم أوت عن " + target.user.tag + ".";
       case "kick":
         await target.kick(reason);
         return "أبشر بي، تم طرد " + target.user.tag + ".";
@@ -501,7 +510,7 @@ async function handleConversationalModeration(message) {
         return "أبشر بي، حذفت " + deleted.size + " رسالة. الرسائل الأقدم من 14 يوم ما تنحذف بالحذف الجماعي.";
       }
       case "channelCreate": {
-        const type = action.channelType === "voice" ? ChannelType.GuildVoice : ChannelType.GuildText;
+        const type = action.channelType === "category" ? ChannelType.GuildCategory : action.channelType === "voice" ? ChannelType.GuildVoice : ChannelType.GuildText;
         const channel = await message.guild.channels.create({ name: action.name, type, reason });
         return "أبشر بي، أنشأت الروم " + channel.toString() + ".";
       }
@@ -511,12 +520,18 @@ async function handleConversationalModeration(message) {
       case "channelRename":
         await action.resolvedChannel.setName(action.name, reason);
         return "أبشر بي، غيرت اسم الروم إلى " + action.name + ".";
-      case "channelLock":
-        await action.resolvedChannel.permissionOverwrites.edit(message.guild.roles.everyone, { SendMessages: false }, { reason });
+      case "channelLock": {
+        const voice = [ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(action.resolvedChannel.type);
+        await action.resolvedChannel.permissionOverwrites.edit(message.guild.roles.everyone,
+          voice ? { Connect: false } : { SendMessages: false }, { reason });
         return "أبشر بي، قفلت الروم.";
-      case "channelUnlock":
-        await action.resolvedChannel.permissionOverwrites.edit(message.guild.roles.everyone, { SendMessages: null }, { reason });
+      }
+      case "channelUnlock": {
+        const voice = [ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(action.resolvedChannel.type);
+        await action.resolvedChannel.permissionOverwrites.edit(message.guild.roles.everyone,
+          voice ? { Connect: null } : { SendMessages: null }, { reason });
         return "أبشر بي، فتحت الروم.";
+      }
       case "slowmode":
         await action.resolvedChannel.setRateLimitPerUser(action.seconds, reason);
         return "أبشر بي، ضبطت التباطؤ على " + action.seconds + " ثانية.";
@@ -584,7 +599,7 @@ async function handleConversationalModeration(message) {
     expiresAt: Date.now() + 60000
   });
   const actionNames = {
-    ban: "حظر العضو", kick: "طرد العضو", timeout: "إعطاء العضو تايم أوت",
+    ban: "حظر العضو", unban: "فك حظر العضو", kick: "طرد العضو", timeout: "إعطاء العضو تايم أوت", timeoutRemove: "إزالة التايم أوت عن العضو",
     purge: "حذف " + action.count + " رسالة",
     channelCreate: "إنشاء روم باسم " + action.name,
     channelDelete: "حذف الروم", channelRename: "تغيير اسم الروم إلى " + action.name,
