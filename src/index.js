@@ -431,7 +431,7 @@ async function handleConversationalBan(message) {
       return true;
     }
   }
-  const request = parseBanRequest(message.content);
+  const request = parseBanRequest(message.content, [client.user.id]);
   if (!request) return false;
   const permission = PermissionsBitField.Flags.BanMembers;
   const requester = await message.guild.members.fetch(message.author.id).catch(() => null);
