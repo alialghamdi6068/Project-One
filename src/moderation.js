@@ -7,10 +7,10 @@ export function parseBanRequest(content, ignoredUserIds = []) {
   const asksToBan = /(?:^|\s)(?:ban|bann?ed?)(?=\s|$)|(?:احظر|حظر|بند|ابند)/iu.test(text);
   if (!asksToBan) return null;
 
-  const mentions = [...text.matchAll(/<@!?(\\d{17,20})>/g)].map(match => match[1]);
+  const mentions = [...text.matchAll(/<@!?(\d{17,20})>/g)].map(match => match[1]);
   const ignored = new Set(ignoredUserIds.map(String));
   const mentionId = mentions.find(id => !ignored.has(id));
-  const rawId = mentionId ? null : text.match(new RegExp(`(?:^|\\\\s)(${SNOWFLAKE})(?=$|\\\\s)`));
+  const rawId = mentionId ? null : text.match(new RegExp(`(?:^|\\s)(${SNOWFLAKE})(?=$|\\s)`));
   const targetId = mentionId ?? rawId?.[1] ?? null;
   if (!targetId) return null;
   return { action: "ban", targetId };
