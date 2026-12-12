@@ -32,7 +32,7 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 
 ## AI behavior
 
-- ASTRO replies in the channel selected with /setroom, or when directly mentioned.
+- ASTRO replies in the channel selected with /setroom without needing a mention. In every other server channel, ASTRO replies when mentioned or when someone replies directly to one of its messages.
 - Normal AI conversation automatically mirrors the user's language and dialect.
 - The command interface language is independent per server.
 - Conversation context is persisted in data/conversations.json.
