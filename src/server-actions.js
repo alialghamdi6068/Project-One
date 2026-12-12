@@ -23,7 +23,7 @@ function cleanNickname(value) {
 
 export function parseServerAction(content, currentChannelId, ignoredUserIds = []) {
   const text = String(content ?? "").trim();
-  if (!text || /^(?:لا|لا تسوي|لا تنفذ|don't|do not)\b/iu.test(text)) return null;
+  if (!text || /^(?:لا(?:\s|$)|لا تسوي(?:\s|$)|لا تنفذ(?:\s|$)|don't(?:\s|$)|do not(?:\s|$))/iu.test(text)) return null;
 
   let match;
   if (/(?:احذف|امسح|نظف|delete|purge|clear)\s*(?:آخر\s*)?(\d{1,3})\s*(?:رسالة|رسائل|messages?|msgs?)?/iu.test(text)) {
@@ -110,10 +110,10 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
 
 export function permissionForAction(action) {
   const map = {
-    ban: FLAGS.BanMembers, unban: FLAGS.BanMembers, unban: FLAGS.BanMembers, kick: FLAGS.KickMembers, timeout: FLAGS.ModerateMembers, timeoutRemove: FLAGS.ModerateMembers, timeoutRemove: FLAGS.ModerateMembers,
+    ban: FLAGS.BanMembers, unban: FLAGS.BanMembers, kick: FLAGS.KickMembers, timeout: FLAGS.ModerateMembers, timeoutRemove: FLAGS.ModerateMembers,
     purge: FLAGS.ManageMessages, channelCreate: FLAGS.ManageChannels,
     channelDelete: FLAGS.ManageChannels, channelRename: FLAGS.ManageChannels,
-    channelLock: FLAGS.ManageChannels, channelUnlock: FLAGS.ManageChannels,
+    channelLock: FLAGS.ManageRoles, channelUnlock: FLAGS.ManageRoles,
     slowmode: FLAGS.ManageChannels, roleCreate: FLAGS.ManageRoles,
     roleDelete: FLAGS.ManageRoles, roleAdd: FLAGS.ManageRoles,
     roleRemove: FLAGS.ManageRoles, nickname: FLAGS.ManageNicknames
