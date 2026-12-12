@@ -3,9 +3,9 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 
 const ROOT = path.resolve(process.cwd());
-const ALLOWED_ROOT_FILES = new Set(["README.md", "package.json"]);
-const ALLOWED_DIRS = new Set(["src", "plugins", "data"]);
-const DENIED_NAMES = new Set([".git", "node_modules", ".env", "config.js", "config.local.js", "config.example.js"]);
+const ALLOWED_ROOT_FILES = new Set(["README.md", "package.json", "config.example.js"]);
+const ALLOWED_DIRS = new Set(["src", "plugins", "data", "test"]);
+const DENIED_NAMES = new Set([".git", "node_modules", ".env", "config.js", "config.local.js"]);
 
 function assertSafeRelativePath(input) {
   const value = String(input ?? "").trim().replace(/\\/g, "/");
@@ -54,7 +54,7 @@ export function listProjectFiles(relativeDir = "") {
     .slice(0, 200);
 }
 
-export function readProjectFile(relativePath, maxBytes = 24000) {
+export function readProjectFile(relativePath, maxBytes = 60000) {
   const full = resolveProjectPath(relativePath, { mustExist: true });
   const stat = fs.statSync(full);
   if (!stat.isFile()) throw new Error("المسار مو ملف.");
