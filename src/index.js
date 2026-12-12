@@ -9,6 +9,7 @@ import config from "../config.js";
 import { readJson, saveJson, withKeyLock } from "./storage.js";
 import { isModerationConfirmation, isModerationCancellation } from "./moderation.js";
 import { parseServerAction, permissionForAction, hasStrictlyHigherRole } from "./server-actions.js";
+import { normalizeBotAccess, addBotAccess, removeBotAccess, hasBotAccess } from "./bot-access.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -29,7 +30,8 @@ const dataFiles = {
   users: path.join(dataDir, "blacklist-users.json"),
   servers: path.join(dataDir, "blacklist-servers.json"),
   guilds: path.join(dataDir, "guild-settings.json"),
-  conversations: path.join(dataDir, "conversations.json")
+  conversations: path.join(dataDir, "conversations.json"),
+  botAccess: path.join(dataDir, "bot-access.json")
 };
 
 
@@ -38,6 +40,7 @@ let userBlacklist = readJson(dataFiles.users, {});
 let serverBlacklist = readJson(dataFiles.servers, {});
 let guildSettings = readJson(dataFiles.guilds, {});
 let conversations = readJson(dataFiles.conversations, {});
+let botAccess = normalizeBotAccess(readJson(dataFiles.botAccess, { managers: [], admins: [] }));
 const ai = new GoogleGenAI({ apiKey: config.gemini.apiKey });
 const client = new Client({
   intents: [
@@ -209,6 +212,20 @@ async function adminOnly(interaction) {
   await interaction.reply({ content: tr(interaction.guildId, "noPermission"), ephemeral: true });
   return false;
 }
+async function botStaffOnly(interaction) {
+  const allowed = owner(interaction.user.id) ||
+    hasBotAccess(botAccess, "manager", interaction.user.id) ||
+    hasBotAccess(botAccess, "admin", interaction.user.id);
+  if (allowed) return true;
+  await interaction.reply({ content: "الأمر ذا خاص بفريق ASTRO.", ephemeral: true });
+  return false;
+}
+async function botManagerOnly(interaction) {
+  const allowed = owner(interaction.user.id) || hasBotAccess(botAccess, "manager", interaction.user.id);
+  if (allowed) return true;
+  await interaction.reply({ content: "الأمر ذا خاص بمالك ASTRO ومدراء البوت.", ephemeral: true });
+  return false;
+}
 
 async function onSetRoom(interaction) {
   if (!await adminOnly(interaction)) return;
@@ -242,7 +259,7 @@ async function onLanguage(interaction) {
 }
 
 async function onUserBlacklist(interaction) {
-  if (!await ownerOnly(interaction)) return;
+  if (!await botStaffOnly(interaction)) return;
   cleanExpired();
   const sub = interaction.options.getSubcommand();
 
@@ -284,7 +301,7 @@ async function onUserBlacklist(interaction) {
 }
 
 async function onServerBlacklist(interaction) {
-  if (!await ownerOnly(interaction)) return;
+  if (!await botStaffOnly(interaction)) return;
   cleanExpired();
   const sub = interaction.options.getSubcommand();
 
@@ -334,6 +351,40 @@ async function onServerBlacklist(interaction) {
   });
 }
 
+async function onBotManager(interaction) {
+  if (!await ownerOnly(interaction)) return;
+  const sub = interaction.options.getSubcommand();
+  const user = interaction.options.getUser("user");
+  if (sub === "add" || sub === "remove") {
+    const result = sub === "add"
+      ? addBotAccess(botAccess, "manager", user.id, ownerId)
+      : removeBotAccess(botAccess, "manager", user.id);
+    if (!result.changed) return interaction.reply({ content: "ما تغير شيء. تأكد أن المستخدم مو المالك أو أن حالته الحالية تسمح بالتعديل.", ephemeral: true });
+    botAccess = result.access;
+    saveJson(dataFiles.botAccess, botAccess);
+    return interaction.reply({ content: sub === "add" ? "تم تعيينه Bot Manager." : "تمت إزالة Bot Manager.", ephemeral: true });
+  }
+  const list = botAccess.managers.length ? botAccess.managers.map(id => "<@" + id + ">").join("\n") : "ما فيه Bot Managers حالياً.";
+  return interaction.reply({ content: "**Bot Managers**\n" + list, ephemeral: true, allowedMentions: { parse: [] } });
+}
+
+async function onBotAdmin(interaction) {
+  if (!await botManagerOnly(interaction)) return;
+  const sub = interaction.options.getSubcommand();
+  const user = interaction.options.getUser("user");
+  if (sub === "add" || sub === "remove") {
+    const result = sub === "add"
+      ? addBotAccess(botAccess, "admin", user.id, ownerId)
+      : removeBotAccess(botAccess, "admin", user.id);
+    if (!result.changed) return interaction.reply({ content: "ما تغير شيء. يمكن المستخدم Bot Admin أو Bot Manager مسبقاً، أو تحاول تضيف مالك البوت.", ephemeral: true });
+    botAccess = result.access;
+    saveJson(dataFiles.botAccess, botAccess);
+    return interaction.reply({ content: sub === "add" ? "تم تعيينه Bot Admin." : "تمت إزالة Bot Admin.", ephemeral: true });
+  }
+  const list = botAccess.admins.length ? botAccess.admins.map(id => "<@" + id + ">").join("\n") : "ما فيه Bot Admins حالياً.";
+  return interaction.reply({ content: "**Bot Admins**\n" + list, ephemeral: true, allowedMentions: { parse: [] } });
+}
+
 async function onServers(interaction) {
   if (!await ownerOnly(interaction)) return;
   const guilds = [...client.guilds.cache.values()];
@@ -374,6 +425,8 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === "blacklist") return await onUserBlacklist(interaction);
     if (interaction.commandName === "serverblacklist") return await onServerBlacklist(interaction);
     if (interaction.commandName === "servers") return await onServers(interaction);
+    if (interaction.commandName === "botmanager") return await onBotManager(interaction);
+    if (interaction.commandName === "botadmin") return await onBotAdmin(interaction);
   } catch (error) {
     console.error("Slash command failed:", error);
     const content = tr(interaction.guildId, "error");
