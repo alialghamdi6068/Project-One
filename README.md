@@ -40,13 +40,13 @@ Plugins run with the same Node.js process permissions as ASTRO and must be treat
 - /setroom channel:#channel — Administrator only. Selects the AI channel for that server.
 - /language set language:Arabic — Administrator only. Sets that server's command messages and embeds to Arabic.
 - /language set language:English — Administrator only. Sets that server's command messages and embeds to English.
-- /blacklist add user:@user duration:7d — Owner only. Blocks a user. Leave duration empty for permanent.
-- /blacklist remove user:@user — Owner only.
-- /blacklist list — Owner only.
-- /serverblacklist add server_id:ID duration:7d — Owner only. Saves the server blacklist entry and makes ASTRO leave that server.
-- /serverblacklist remove server_id:ID — Owner only.
-- /serverblacklist list — Owner only.
-- /servers — Owner only. Lists servers ASTRO currently belongs to.
+- /blacklist add user:@user duration:7d — Bot Owner, Bot Manager, or Bot Admin. Blocks a user. Leave duration empty for permanent.
+- /blacklist remove user:@user — Bot Owner, Bot Manager, or Bot Admin.
+- /blacklist list — Bot Owner, Bot Manager, or Bot Admin.
+- /serverblacklist add server_id:ID duration:7d — Bot Owner, Bot Manager, or Bot Admin. Saves the server blacklist entry and makes ASTRO leave that server.
+- /serverblacklist remove server_id:ID — Bot Owner, Bot Manager, or Bot Admin.
+- /serverblacklist list — Bot Owner, Bot Manager, or Bot Admin.
+- /servers — Bot Owner, Bot Manager, or Bot Admin. Lists servers ASTRO currently belongs to.
 
 Durations accept m (minutes), h (hours), or d (days), such as 10m, 2h, and 7d. Leave duration empty for permanent. Expired entries are removed automatically when the bot starts or receives activity.
 
