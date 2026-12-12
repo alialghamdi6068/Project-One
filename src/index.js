@@ -466,7 +466,7 @@ async function onTrain(interaction) {
     let content = pasted || "";
     if (attachment) {
       const filename = String(attachment.name || "").toLowerCase();
-      if (!/\\.(?:txt|md)$/.test(filename) || attachment.size > 1024 * 1024) {
+      if (!/\.(?:txt|md)$/.test(filename) || attachment.size > 1024 * 1024) {
         return interaction.reply({ content: "ارفع ملف TXT أو MD وحجمه ما يتجاوز 1MB.", ephemeral: true });
       }
       const response = await fetch(attachment.url);
@@ -932,6 +932,11 @@ client.once(Events.ClientReady, async readyClient => {
       await guild.leave().catch(error => console.error("Could not leave blocked server:", error));
     }
   }
+});
+
+client.on(Events.Error, error => reportOwnerError("Discord client error", error));
+process.on("uncaughtExceptionMonitor", (error, origin) => {
+  reportOwnerError("Uncaught exception (" + origin + ")", error);
 });
 
 client.login(config.discord.token);
