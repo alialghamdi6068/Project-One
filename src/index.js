@@ -450,6 +450,77 @@ async function onBotAdmin(interaction) {
   return interaction.reply({ content: "**Bot Admins**\n" + list, ephemeral: true, allowedMentions: { parse: [] } });
 }
 
+async function onTrain(interaction) {
+  if (!await botManagerOnly(interaction)) return;
+  const sub = interaction.options.getSubcommand();
+
+  if (sub === "add") {
+    const name = interaction.options.getString("name", true);
+    const category = interaction.options.getString("category", true);
+    const pasted = interaction.options.getString("content");
+    const attachment = interaction.options.getAttachment("file");
+    let content = pasted || "";
+    if (attachment) {
+      const filename = String(attachment.name || "").toLowerCase();
+      if (!/\\.(?:txt|md)$/.test(filename) || attachment.size > 1024 * 1024) {
+        return interaction.reply({ content: "ارفع ملف TXT أو MD وحجمه ما يتجاوز 1MB.", ephemeral: true });
+      }
+      const response = await fetch(attachment.url);
+      if (!response.ok) throw new Error("تعذر تحميل ملف التدريب من Discord: HTTP " + response.status);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 1024 * 1024) throw new Error("ملف التدريب أكبر من 1MB.");
+      content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    }
+    if (!content.trim()) return interaction.reply({ content: "حط نص التدريب أو ارفع ملف TXT/MD.", ephemeral: true });
+    const result = addTraining(trainingEntries, { name, category, content });
+    trainingEntries = result.entries;
+    saveJson(dataFiles.training, trainingEntries);
+    await reportOwnerChange("ASTRO training updated",
+      "Name: " + name + "\nCategory: " + category + "\nUpdated by: " + interaction.user.tag + " (" + interaction.user.id + ")");
+    return interaction.reply({ content: "تم حفظ التدريب **" + name + "**. بيستخدمه ASTRO في ردوده الجاية.", ephemeral: true });
+  }
+
+  if (sub === "remove") {
+    const name = interaction.options.getString("name", true);
+    const result = removeTraining(trainingEntries, name);
+    if (!result.changed) return interaction.reply({ content: "ما لقيت تدريب بهذا الاسم.", ephemeral: true });
+    trainingEntries = result.entries;
+    saveJson(dataFiles.training, trainingEntries);
+    await reportOwnerChange("ASTRO training removed", "Name: " + name + "\nRemoved by: " + interaction.user.tag + " (" + interaction.user.id + ")");
+    return interaction.reply({ content: "تم حذف التدريب **" + name + "**.", ephemeral: true });
+  }
+
+  const entries = Object.values(trainingEntries);
+  const description = entries.length
+    ? entries.slice(0, 20).map((entry, index) => (index + 1) + ". **" + entry.name + "** — " + entry.category).join("\n")
+    : "ما فيه تدريبات محفوظة.";
+  return interaction.reply({ content: description, ephemeral: true });
+}
+
+async function onMaintenance(interaction) {
+  if (!await botManagerOnly(interaction)) return;
+  const sub = interaction.options.getSubcommand();
+  if (sub === "enable") {
+    maintenanceState = normalizeMaintenance({
+      enabled: true,
+      reason: interaction.options.getString("reason") || "نحدّث ASTRO حالياً."
+    });
+    saveJson(dataFiles.maintenance, maintenanceState);
+    return interaction.reply({ content: "تم تفعيل وضع الصيانة. المالك ومدراء البوت يقدرون يستخدمون ASTRO.", ephemeral: true });
+  }
+  if (sub === "disable") {
+    maintenanceState = normalizeMaintenance({ enabled: false, reason: "" });
+    saveJson(dataFiles.maintenance, maintenanceState);
+    return interaction.reply({ content: "تم إيقاف وضع الصيانة.", ephemeral: true });
+  }
+  return interaction.reply({
+    content: maintenanceState.enabled
+      ? "الصيانة مفعّلة. السبب: " + (maintenanceState.reason || "غير محدد")
+      : "وضع الصيانة غير مفعّل.",
+    ephemeral: true
+  });
+}
+
 async function onServers(interaction) {
   if (!await ownerOnly(interaction)) return;
   const guilds = [...client.guilds.cache.values()];
@@ -644,9 +715,7 @@ async function handleConversationalModeration(message) {
       try {
         const result = await execute(pending, validated.target, validated.role);
         await message.reply({ content: result, allowedMentions: { repliedUser: false, parse: [] } });
-        // Routine server actions are intentionally not sent to the owner DM.
-          "Action: " + pending.action + "\nServer: " + message.guild.name + " (" + message.guildId + ")\nRequester: " +
-          message.author.tag + " (" + message.author.id + ")");
+        // Routine server actions are intentionally not sent to the owner DM.");
       } catch (error) {
         reportOwnerError("Server action failed", error);
         return reject("ما قدرت أنفذ الطلب: " + String(error.message || "خطأ غير معروف").slice(0, 180));
