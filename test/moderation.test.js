@@ -30,3 +30,10 @@ test("confirmation and cancellation require an exact standalone response", () =>
   assert.equal(isModerationCancellation("cancel"), true);
   assert.equal(isModerationCancellation("لا خلاص يمكن"), false);
 });
+
+test("ignores the bot mention and selects the actual moderation target", () => {
+  assert.deepEqual(parseBanRequest("<@11111111111111111> احظر <@22222222222222222>", ["11111111111111111"]), {
+    action: "ban",
+    targetId: "22222222222222222"
+  });
+});
