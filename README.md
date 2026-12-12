@@ -1,38 +1,36 @@
 # Mohammed Discord AI + Ali Studio Rich Presence
 
-This repository contains the Mohammed Discord bot and a Windows companion process for Rich Presence on the owner's personal Discord account. All settings are in \`config.js\`; no environment variables are required.
+All manually edited settings are in \`config.js\`. No environment variables are required.
 
-## Setup
+## Install and run
 
-1. Install Node.js 20.11+.
+1. Install Node.js 20.11 or later.
 2. Run \`npm install\`.
-3. Fill the Discord bot token and Gemini API key in \`config.js\`.
-4. Enable **Message Content Intent** and **Server Members Intent** in the Discord Developer Portal.
-5. Run the bot with \`npm start\`.
+3. Put the Discord bot token and Gemini API key in \`config.js\`.
+4. Enable Message Content Intent and Server Members Intent in the Discord Developer Portal.
+5. Invite Mohammed with only the permissions needed for the features you use.
+6. Start the bot with \`npm start\`.
 
-## Personal-account Rich Presence (Windows)
+## Ali Studio Rich Presence on your personal account
 
-The desktop Rich Presence runs locally on the same Windows PC as the official Discord desktop app. It uses Discord's local IPC connection; it does not use your personal account token, a self-bot, or browser automation.
+The Windows companion uses the official Discord desktop IPC connection. It does not ask for your personal account token and does not automate your account as a self-bot.
 
-1. In the Discord Developer Portal, create or select an application named **Ali Studio**.
+1. Create an application named Ali Studio in the Discord Developer Portal.
 2. Copy its Application ID into \`desktopPresence.applicationId\` in \`config.js\`.
-3. In that same application's Rich Presence / Art Assets section, upload your images. Use the exact asset keys configured in \`largeImageKey\` and \`smallImageKey\` (or change those keys in \`config.js\` to match your uploaded assets).
-4. Open the official Discord desktop app and sign in to your personal account.
-5. In a second terminal in this project folder, run \`npm run presence\`.
+3. Upload your large and small images under Rich Presence Art Assets. The asset keys must match \`largeImageKey\` and \`smallImageKey\` in \`config.js\`.
+4. Open the official Discord desktop app and sign into your personal account.
+5. Run \`npm run presence\` in a second terminal.
 
-The personal account will show a Rich Presence activity for the **Ali Studio** application, including the configured details, state, and uploaded assets. Discord RPC activities appear as **Playing**; RPC does not provide the same Watching/Listening activity types as a normal bot presence. The application name comes from the Developer Portal application, not from the details field.
+This companion shows Rich Presence on the personal account running the official desktop app. The application name is the Discord Developer Portal application's name. The RPC activity is shown as Playing.
 
-## Run both
+## Mohammed bot presence
 
-Keep the bot and desktop presence in separate terminals:
-- Terminal 1: \`npm start\`
-- Terminal 2: \`npm run presence\`
+Mohammed's bot presence is controlled independently from \`config.js\` or by sending the owner-only DM commands. Discord's Gateway documentation restricts bot users to the activity fields \`name\`, \`state\`, \`type\`, and \`url\`; custom activity artwork is not available to bot users through the normal bot presence payload. See the official Gateway activity documentation: https://discord.com/developers/docs/events/gateway-events#activity-object-activity-structure
 
-The bot's own normal presence remains separately configurable in \`config.js\` under \`presence\`. Discord's normal Bot API does not support custom Rich Presence images for bot accounts, so the bot cannot display the personal-account Rich Presence artwork.
+## Owner-only DM commands
 
-## Owner DM commands
+Only Discord user \`1293157778030071920\` can use bot configuration and blacklist commands, and only in a direct message with Mohammed.
 
-Only Discord user \`1293157778030071920\` can use these commands, and only in a direct message with the bot:
 - \`!مhelp\`
 - \`!مstatus Watching Ali Studio\`
 - \`!مstatus Playing Minecraft\`
@@ -41,13 +39,31 @@ Only Discord user \`1293157778030071920\` can use these commands, and only in a 
 - \`!مblacklist add USER_ID\`
 - \`!مblacklist remove USER_ID\`
 - \`!مblacklist list\`
+- \`!مunblacklist USER_ID\`
 - \`!مguilds\`
 
-## Security and limitations
+Blacklist data is saved in \`data/blacklist.json\`; runtime status and AI room changes are saved in \`data/runtime.json\`.
 
-- Never paste or commit real Discord or Gemini credentials into public repositories.
-- The Rich Presence companion connects only to the local Discord desktop IPC socket and does not request your account token.
-- The bot's normal status can be Playing, Watching, Listening, or Competing, but custom Rich Presence images are not available to bot accounts through the standard Bot API.
-- The profanity list is a simple starter list, not a perfect Arabic profanity classifier.
-- Blacklist data is stored locally in \`data/blacklist.json\`.
-- Owner controls are allowlisted and run only in DMs; this starter does not execute arbitrary code or shell commands sent through Discord.
+## Server administrator commands
+
+These commands work in a server only when the person issuing them has Discord's **Administrator** permission. No special role ID is used. Mohammed also needs the corresponding permissions and must be above the target member/role in the role hierarchy.
+
+- \`!مadminhelp\`
+- \`!مsetroom #channel\`
+- \`!مrename #channel new-name\`
+- \`!مtopic #channel topic\`
+- \`!مslowmode #channel seconds\`
+- \`!مlock #channel\` / \`!مunlock #channel\`
+- \`!مtimeout @member minutes [reason]\` / \`!مuntimeout @member\`
+- \`!مkick @member [reason]\`
+- \`!مban confirm @member [reason]\`
+- \`!مroleadd @member @role\` / \`!مroleremove @member @role\`
+
+The blacklist is deliberately excluded from server administrator commands. Only the owner ID above can add or remove users from it through DMs.
+
+## Notes
+
+- The profanity detector uses the editable starter word list in \`config.js\`; it is not a perfect language classifier.
+- Do not commit real Discord or Gemini credentials to a public repository.
+- The bot never executes arbitrary shell commands or arbitrary code sent in Discord messages.
+- Mention parsing permits user and role mentions in bot replies, but does not permit @everyone or @here.

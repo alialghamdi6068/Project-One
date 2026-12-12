@@ -134,10 +134,6 @@ function connectPipe(index) {
     send(0, { v: 1, client_id: settings.applicationId });
   });
 
-  candidate.once("error", () => {
-    candidate.destroy();
-    connectPipe(index + 1);
-  });
 }
 
 function shutdown() {
