@@ -12,7 +12,7 @@ if (!settings?.enabled) {
 }
 
 if (!settings.applicationId || settings.applicationId === placeholder || !/^\d{17,20}$/.test(settings.applicationId)) {
-  console.error("Fill desktopPresence.applicationId in config.js with your Discord Application ID.");
+  console.error("Fill desktopPresence.applicationId in config.local.js with your Discord Application ID.");
   process.exit(1);
 }
 

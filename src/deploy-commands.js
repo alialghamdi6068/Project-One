@@ -3,7 +3,7 @@ import config from "../config.js";
 import { commandsJson } from "./commands.js";
 
 if (!config.discord.token || config.discord.token === "PUT_DISCORD_BOT_TOKEN_HERE") {
-  throw new Error("Fill discord.token in config.js first.");
+  throw new Error("Fill discord.token in config.local.js first.");
 }
 if (!config.discord.clientId || config.discord.clientId === "PUT_DISCORD_APPLICATION_ID_HERE") {
   throw new Error("Fill discord.clientId with your Discord Application ID.");

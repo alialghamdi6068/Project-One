@@ -15,7 +15,7 @@ const required = [
 ];
 for (const [label, value, placeholder] of required) {
   if (!value || value === placeholder) {
-    console.error("Missing " + label + ". Fill config.js first.");
+    console.error("Missing " + label + ". Fill config.local.js first.");
     process.exit(1);
   }
 }
@@ -115,7 +115,6 @@ function embed(title, description, color = 0x8B5CF6) {
   return new EmbedBuilder().setColor(color).setTitle(title).setDescription(description)
     .setFooter({ text: "ASTRO • AI Assistant" }).setTimestamp();
 }
-const conversationLocks = new Map();
 const aiRateLimits = new Map();
 
 function allowAiRequest(userId) {
