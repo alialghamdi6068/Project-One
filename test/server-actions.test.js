@@ -86,3 +86,11 @@ test("does not execute negated actions when ASTRO is mentioned first", () => {
   assert.equal(parseServerAction(bot + " لا تسوي باند " + target, "12345678901234568", ["99999999999999999"]), null);
   assert.equal(parseServerAction(bot + " لا تحذف 25 رسالة", "12345678901234568", ["99999999999999999"]), null);
 });
+
+test("blocks negated channel, role, and timeout actions with indirect wording", () => {
+  const target = "<@12345678901234567>";
+  assert.equal(parseServerAction("يا ASTRO لا تسوي روم announcements", "12345678901234568"), null);
+  assert.equal(parseServerAction("يا ASTRO لا تسوي رتبة VIP", "12345678901234568"), null);
+  assert.equal(parseServerAction("يا ASTRO لا تعطيه تايم اوت 10m " + target, "12345678901234568"), null);
+  assert.equal(parseServerAction("يا ASTRO لا تسوي له باند " + target, "12345678901234568"), null);
+});
