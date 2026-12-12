@@ -25,7 +25,7 @@ export default {
     enabled: false,
     applicationId: "PUT_DISCORD_APPLICATION_ID_HERE",
     details: "Ali Studio",
-    state: "Building something great",
+    state: "Astro",
     largeImageKey: "ali-studio-large",
     largeImageText: "Ali Studio",
     smallImageKey: "ali-studio-small",
