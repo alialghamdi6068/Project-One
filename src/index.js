@@ -476,11 +476,12 @@ async function onTrain(interaction) {
       content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     }
     if (!content.trim()) return interaction.reply({ content: "حط نص التدريب أو ارفع ملف TXT/MD.", ephemeral: true });
-    const result = addTraining(trainingEntries, { name, category, content });
+    const targetUser = interaction.options.getUser("user");
+    const result = addTraining(trainingEntries, { name, category, content, userId: category === "style" ? targetUser?.id : null });
     trainingEntries = result.entries;
     saveJson(dataFiles.training, trainingEntries);
     await reportOwnerChange("ASTRO training updated",
-      "Name: " + name + "\nCategory: " + category + "\nUpdated by: " + interaction.user.tag + " (" + interaction.user.id + ")");
+      "Name: " + name + "\nCategory: " + category + (targetUser ? "\nTarget user: " + targetUser.tag + " (" + targetUser.id + ")" : "") + "\nUpdated by: " + interaction.user.tag + " (" + interaction.user.id + ")");
     return interaction.reply({ content: "تم حفظ التدريب **" + name + "**. بيستخدمه ASTRO في ردوده الجاية.", ephemeral: true });
   }
 
@@ -781,7 +782,7 @@ async function askAstro(message) {
   const projectContext = ownerFileRequest && ownerFileRequest.action !== "delete"
     ? getOwnerProjectContext(ownerFileRequest) : "";
 
-  const trainingContext = buildTrainingContext(trainingEntries);
+  const trainingContext = buildTrainingContext(trainingEntries, message.author.id);
   const rules = [
     "You are ASTRO (pronounced Astro), a Discord AI assistant created by Ali.",
     "Personality: calm, respectful, confident, warm and genuinely helpful. Use light humor only when it fits. Never insult, swear at, mock, threaten, or demean anyone.",
