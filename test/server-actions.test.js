@@ -54,3 +54,10 @@ test("parses unban and timeout removal", () => {
 test("parses category creation", () => {
   assert.deepEqual(parseServerAction("أنشئ كاتيجوري اسمه staff"), { action: "channelCreate", name: "staff", channelType: "category" });
 });
+
+test("parses role names and nicknames with spaces", () => {
+  assert.deepEqual(parseServerAction("أنشئ رتبة اسمها VIP"), { action: "roleCreate", name: "vip" });
+  assert.deepEqual(parseServerAction("غير لقب <@12345678901234567> إلى Ali Alghamdi"), {
+    action: "nickname", targetId: "12345678901234567", name: "Ali Alghamdi"
+  });
+});
