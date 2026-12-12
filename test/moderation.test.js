@@ -37,3 +37,24 @@ test("ignores the bot mention and selects the actual moderation target", () => {
     targetId: "22222222222222222"
   });
 });
+
+import { parseModerationRequest } from "../src/moderation.js";
+
+test("parses kick and timeout requests with a mentioned member", () => {
+  assert.deepEqual(parseModerationRequest("اطرد <@12345678901234567>", ["11111111111111111"]), {
+    action: "kick", targetId: "12345678901234567"
+  });
+  assert.deepEqual(parseModerationRequest("عطه تايم اوت 15m <@12345678901234567>", []), {
+    action: "timeout", targetId: "12345678901234567", durationMs: 900000
+  });
+});
+
+test("parses message deletion count and rejects unsafe or ambiguous requests", () => {
+  assert.deepEqual(parseModerationRequest("احذف 25 رسالة", []), {
+    action: "purge", count: 25
+  });
+  assert.equal(parseModerationRequest("احذف الرسائل كلها", []), null);
+  assert.equal(parseModerationRequest("احظر <@12345678901234567>", []), null);
+  assert.equal(parseModerationRequest("تايم اوت <@12345678901234567>", []), null);
+  assert.equal(parseModerationRequest("احذف 200 رسالة", []), null);
+});
