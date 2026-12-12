@@ -10,6 +10,8 @@ import { readJson, saveJson, withKeyLock } from "./storage.js";
 import { isModerationConfirmation, isModerationCancellation } from "./moderation.js";
 import { parseServerAction, permissionForAction, hasStrictlyHigherRole } from "./server-actions.js";
 import { normalizeBotAccess, addBotAccess, removeBotAccess, hasBotAccess } from "./bot-access.js";
+import { loadPlugins } from "./plugin-registry.js";
+import { commandsJson } from "./commands.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -52,6 +54,15 @@ const client = new Client({
     GatewayIntentBits.DirectMessages
   ],
   partials: [Partials.Channel, Partials.Message]
+});
+
+const pluginRegistry = await loadPlugins({
+  pluginDir: path.resolve("plugins"),
+  client,
+  reservedCommandNames: commandsJson.map(command => command.name),
+  ownerId,
+  botAccess,
+  logger: console
 });
 
 const words = {
@@ -431,6 +442,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === "servers") return await onServers(interaction);
     if (interaction.commandName === "botmanager") return await onBotManager(interaction);
     if (interaction.commandName === "botadmin") return await onBotAdmin(interaction);
+    if (await pluginRegistry.dispatchCommand(interaction)) return;
   } catch (error) {
     console.error("Slash command failed:", error);
     const content = tr(interaction.guildId, "error");
