@@ -72,7 +72,10 @@ const words = {
     members: "members",
     error: "Something went wrong while processing that command.",
     serverBlocked: "ASTRO is not available in this server.",
-    rateLimited: "Slow down. Give me a moment before sending another request."
+    rateLimited: "Slow down. Give me a moment before sending another request.",
+    banSuccess: "The member has been banned.",
+    banFailed: "I couldn't ban that member. Check my Ban Members permission and role access.",
+    banOwner: "The server owner cannot be banned."
   },
   ar: {
     noPermission: "تحتاج صلاحية Administrator عشان تستخدم الأمر ذا.",
@@ -97,7 +100,10 @@ const words = {
     members: "عضو",
     error: "صار خطأ أثناء تنفيذ الأمر.",
     serverBlocked: "ASTRO مو متاح في هذا السيرفر.",
-    rateLimited: "على مهلك، عطِني لحظة قبل ترسل طلب ثاني."
+    rateLimited: "على مهلك، عطِني لحظة قبل ترسل طلب ثاني.",
+    banSuccess: "تم حظر العضو.",
+    banFailed: "ما قدرت أحظر العضو. تأكد من صلاحية Ban Members وترتيب الرتب.",
+    banOwner: "ما تقدر تحظر مالك السيرفر."
   }
 };
 
@@ -204,6 +210,35 @@ async function adminOnly(interaction) {
   if (admin(interaction)) return true;
   await interaction.reply({ content: tr(interaction.guildId, "noPermission"), ephemeral: true });
   return false;
+}
+
+async function onBan(interaction) {
+  if (!await adminOnly(interaction)) return;
+  if (!interaction.guild) {
+    return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
+  }
+
+  const user = interaction.options.getUser("user", true);
+  const reason = interaction.options.getString("reason")?.trim();
+  if (user.id === interaction.guild.ownerId) {
+    return interaction.reply({ content: tr(interaction.guildId, "banOwner"), ephemeral: true });
+  }
+  if (user.id === client.user.id) {
+    return interaction.reply({ content: tr(interaction.guildId, "banFailed"), ephemeral: true });
+  }
+
+  try {
+    await interaction.guild.members.ban(user.id, {
+      reason: (reason || "Banned by " + interaction.user.tag).slice(0, 512)
+    });
+    return interaction.reply({
+      content: tr(interaction.guildId, "banSuccess") + " " + user.tag,
+      ephemeral: true
+    });
+  } catch (error) {
+    console.error("Ban command failed:", error);
+    return interaction.reply({ content: tr(interaction.guildId, "banFailed"), ephemeral: true });
+  }
 }
 
 async function onSetRoom(interaction) {
@@ -359,6 +394,7 @@ client.on(Events.InteractionCreate, async interaction => {
         ephemeral: true
       });
     }
+    if (interaction.commandName === "ban") return await onBan(interaction);
     if (interaction.commandName === "setroom") {
       if (!interaction.guildId) return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
       return await onSetRoom(interaction);
