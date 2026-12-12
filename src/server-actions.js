@@ -16,6 +16,11 @@ function cleanName(value, max = 90) {
     .replace(/[^\p{L}\p{N}_-]/gu, "-").replace(/-+/g, "-").slice(0, max);
 }
 
+function cleanNickname(value) {
+  return String(value ?? "").trim().replace(/^["'\`]|["'\`]$/g, "").replace(/\s+/g, " ")
+    .replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 32);
+}
+
 export function parseServerAction(content, currentChannelId, ignoredUserIds = []) {
   const text = String(content ?? "").trim();
   if (!text || /^(?:لا|لا تسوي|لا تنفذ|don't|do not)\b/iu.test(text)) return null;
@@ -80,7 +85,7 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
   }
 
   if (/(?:انشئ|أنشئ|سو|سوي|create)\s+(?:رتبة|رول|role)/iu.test(text)) {
-    const name = cleanName(text.replace(/^.*?(?:رتبة|رول|role)\s*/iu, "").split(/\s+(?:لون|color)\s+/iu)[0]);
+    const name = cleanName(text.replace(/^.*?(?:رتبة|رول|role)\s*/iu, "").replace(/^(?:اسمها|اسمه|باسم)\s*/iu, "").split(/\s+(?:لون|color)\s+/iu)[0]);
     return name ? { action: "roleCreate", name } : null;
   }
   if (/(?:احذف|امسح|delete)\s+(?:الرتبة|رتبة|الرول|رول|role)/iu.test(text)) {
@@ -97,7 +102,7 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
   }
   if (/(?:غير|غيّر|خل|خله|nickname|nick)\s+(?:اسم|لقب|نيك|nickname)?/iu.test(text)) {
     const userId = targetId(text, mention, ignoredUserIds);
-    const name = cleanName(text.split(/(?:إلى|الى|لـ|to)\s*/iu).at(-1), 32);
+    const name = cleanNickname(text.match(/(?:إلى|الى|لـ|to)\s+(.+)$/iu)?.[1]);
     if (userId && name) return { action: "nickname", targetId: userId, name };
   }
   return null;
