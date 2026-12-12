@@ -540,7 +540,8 @@ client.on(Events.MessageCreate, async message => {
     const inAiChannel = Boolean(selectedChannel && message.channelId === selectedChannel);
     const mentioned = message.mentions.has(client.user);
     const ownerDirectMessage = !message.guildId && owner(message.author.id);
-    if (!inAiChannel && !mentioned && !ownerDirectMessage) return;
+    const hasPendingModeration = pendingBans.has(message.guildId + ":" + message.author.id) && pendingBans.get(message.guildId + ":" + message.author.id)?.channelId === message.channelId;
+    if (!inAiChannel && !mentioned && !ownerDirectMessage && !hasPendingModeration) return;
 
     if (message.guildId && await handleConversationalBan(message)) return;
 
