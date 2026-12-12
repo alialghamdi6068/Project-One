@@ -38,11 +38,11 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
     return durationMs >= 60000 && durationMs <= 28 * 86400000 ? { action: "timeout", targetId: userId, durationMs } : null;
   }
   if (/(?:بند|ابند|احظر|حظر|ban)/iu.test(text)) {
-    const userId = targetId(text);
+    const userId = targetId(text, mention, ignoredUserIds);
     return userId ? { action: "ban", targetId: userId } : null;
   }
   if (/(?:اطرد|طرد|kick)/iu.test(text)) {
-    const userId = targetId(text);
+    const userId = targetId(text, mention, ignoredUserIds);
     return userId ? { action: "kick", targetId: userId } : null;
   }
 
@@ -80,15 +80,15 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
     return id ? { action: "roleDelete", roleId: id } : null;
   }
   if (/(?:عط|اعط|أعط|ضيف|اضف|أضف|شيل|احذف|remove|add)\s+.*(?:رتبة|رول|role)/iu.test(text)) {
-    const userId = targetId(text);
-    const roleId = targetId(text, roleMention);
+    const userId = targetId(text, mention, ignoredUserIds);
+    const roleId = targetId(text, roleMention, ignoredUserIds);
     if (userId && roleId) {
       const remove = /(?:شيل|احذف|remove)/iu.test(text);
       return { action: remove ? "roleRemove" : "roleAdd", targetId: userId, roleId };
     }
   }
   if (/(?:غير|غيّر|خل|خله|nickname|nick)\s+(?:اسم|لقب|نيك|nickname)?/iu.test(text)) {
-    const userId = targetId(text);
+    const userId = targetId(text, mention, ignoredUserIds);
     const name = cleanName(text.split(/(?:إلى|الى|لـ|to)\s*/iu).at(-1), 32);
     if (userId && name) return { action: "nickname", targetId: userId, name };
   }
