@@ -106,7 +106,8 @@ export function permissionForAction(action) {
   return map[action] ?? null;
 }
 
-export function hasStrictlyHigherRole(actor, target) {
+export function hasStrictlyHigherRole(actor, target, guildOwnerId = null) {
+  if (actor?.id && String(actor.id) === String(guildOwnerId)) return true;
   return Boolean(actor?.roles?.highest && target?.roles?.highest &&
     actor.roles.highest.comparePositionTo(target.roles.highest) > 0);
 }
