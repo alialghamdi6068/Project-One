@@ -269,16 +269,22 @@ function active(entry) {
   return Boolean(entry) && (entry.expiresAt === null || Number(entry.expiresAt) > Date.now());
 }
 function cleanExpired() {
-  let usersChanged = false;
-  let serversChanged = false;
+  const expiredUsers = [];
+  const expiredServers = [];
   for (const [id, entry] of Object.entries(userBlacklist)) {
-    if (!active(entry)) { delete userBlacklist[id]; usersChanged = true; }
+    if (!active(entry)) { delete userBlacklist[id]; expiredUsers.push(id); }
   }
   for (const [id, entry] of Object.entries(serverBlacklist)) {
-    if (!active(entry)) { delete serverBlacklist[id]; serversChanged = true; }
+    if (!active(entry)) { delete serverBlacklist[id]; expiredServers.push(id); }
   }
-  if (usersChanged) saveJson(dataFiles.users, userBlacklist);
-  if (serversChanged) saveJson(dataFiles.servers, serverBlacklist);
+  if (expiredUsers.length) {
+    saveJson(dataFiles.users, userBlacklist);
+    void reportOwnerChange("User blacklist entries expired", expiredUsers.join("\n"));
+  }
+  if (expiredServers.length) {
+    saveJson(dataFiles.servers, serverBlacklist);
+    void reportOwnerChange("Server blacklist entries expired", expiredServers.join("\n"));
+  }
 }
 function remaining(entry, guildId) {
   if (entry.expiresAt === null) return tr(guildId, "permanent");
