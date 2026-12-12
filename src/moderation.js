@@ -18,7 +18,7 @@ export function parseModerationRequest(content, ignoredUserIds = []) {
     return Number.isInteger(count) && count >= 1 && count <= 100 ? { action: "purge", count } : null;
   }
 
-  if (/(?:تايم\\s*اوت|timeout|mute)\\b?/iu.test(text)) {
+  if (/(?:تايم\\s*اوت|timeout|mute)/iu.test(text)) {
     const targetId = targetFrom(text, ignoredUserIds);
     const durationMatch = text.match(/(\\d{1,5})\\s*(m|min|minutes?|دقيقة|دقايق|h|hours?|ساعة|ساعات|d|days?|يوم|ايام)/iu);
     if (!targetId || !durationMatch) return null;
@@ -30,12 +30,12 @@ export function parseModerationRequest(content, ignoredUserIds = []) {
       ? { action: "timeout", targetId, durationMs } : null;
   }
 
-  if (/(?:اطرد|طرد|kick)\\b?/iu.test(text)) {
+  if (/(?:اطرد|طرد|kick)/iu.test(text)) {
     const targetId = targetFrom(text, ignoredUserIds);
     return targetId ? { action: "kick", targetId } : null;
   }
 
-  if (/(?:احظر|حظر|بند|ابند|ban)\\b?/iu.test(text)) {
+  if (/(?:احظر|حظر|بند|ابند|ban)/iu.test(text)) {
     const targetId = targetFrom(text, ignoredUserIds);
     return targetId ? { action: "ban", targetId } : null;
   }
