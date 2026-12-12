@@ -61,3 +61,12 @@ test("parses role names and nicknames with spaces", () => {
     action: "nickname", targetId: "12345678901234567", name: "Ali Alghamdi"
   });
 });
+
+test("does not parse explicitly negated Arabic administration requests", () => {
+  assert.equal(parseServerAction("لا تبند <@12345678901234567>"), null);
+  assert.equal(parseServerAction("لا تسوي باند <@12345678901234567>"), null);
+});
+test("channel locking requires ManageRoles permission", () => {
+  assert.equal(permissionForAction("channelLock"), PermissionsBitField.Flags.ManageRoles);
+  assert.equal(permissionForAction("channelUnlock"), PermissionsBitField.Flags.ManageRoles);
+});
