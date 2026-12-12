@@ -46,3 +46,11 @@ test("ignores ASTRO mention and extracts the actual mentioned target", () => {
     action: "ban", targetId: "12345678901234567"
   });
 });
+
+test("parses unban and timeout removal", () => {
+  assert.deepEqual(parseServerAction("فك باند <@12345678901234567>"), { action: "unban", targetId: "12345678901234567" });
+  assert.deepEqual(parseServerAction("فك التايم اوت عن <@12345678901234567>"), { action: "timeoutRemove", targetId: "12345678901234567" });
+});
+test("parses category creation", () => {
+  assert.deepEqual(parseServerAction("أنشئ كاتيجوري اسمه staff"), { action: "channelCreate", name: "staff", channelType: "category" });
+});
