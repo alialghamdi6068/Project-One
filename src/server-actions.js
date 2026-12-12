@@ -74,7 +74,8 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
     return id && name ? { action: "channelRename", channelId: id, name } : null;
   }
   if (/(?:اقفل|قفل|افتح|فك\s+القفل|lock|unlock)\s+(?:(?:الروم|القناة|روم|قناة|channel)\s*)?/iu.test(text)) {
-    const locked = /(?:اقفل|قفل|lock)/iu.test(text);
+    const unlocking = /(?:افتح|فك\s+القفل|unlock)/iu.test(text);
+    const locked = !unlocking;
     const id = targetId(text, channelMention) ?? currentChannelId;
     return id ? { action: locked ? "channelLock" : "channelUnlock", channelId: id } : null;
   }
