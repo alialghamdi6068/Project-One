@@ -16,6 +16,12 @@ const plugins = await loadPlugins({
   ownerId: config.discord.ownerId,
   logger: console
 });
-const allCommands = [...commandsJson, ...plugins.commands];
+
+const allCommands = [...commandsJson, ...plugins.commands].map(command => ({
+  ...command,
+  integration_types: [0, 1],
+  contexts: [0, 1, 2]
+}));
+
 await rest.put(Routes.applicationCommands(config.discord.clientId), { body: allCommands });
-console.log("Registered " + allCommands.length + " ASTRO slash commands (" + plugins.commands.length + " from plugins).");
+console.log("Registered " + allCommands.length + " ASTRO slash commands for servers and DMs (" + plugins.commands.length + " from plugins).");
