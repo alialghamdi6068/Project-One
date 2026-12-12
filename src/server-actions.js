@@ -23,7 +23,9 @@ function cleanNickname(value) {
 
 export function parseServerAction(content, currentChannelId, ignoredUserIds = []) {
   const text = String(content ?? "").trim();
-  if (!text || /^(?:لا(?:\s|$)|لا تسوي(?:\s|$)|لا تنفذ(?:\s|$)|don't(?:\s|$)|do not(?:\s|$))/iu.test(text)) return null;
+  const negatedArabic = /(?:^|\s)لا\s+(?:(?:تسوي|تنفذ|تعطي)\s+)?(?:تبند|بند|باند|احظر|تحظر|حظر|اطرد|تطرد|طرد|تايم\s*اوت|ميوت|تحذف|احذف|تمسح|امسح|تنظف|نظف|تقفل|اقفل|تفتح|افتح|تنشئ|انشئ|تغير|غير|تضيف|اضف|تشيل|شيل)(?=\s|$)/iu;
+  const negatedEnglish = /(?:^|\s)(?:please\s+)?(?:don't|do not)\s+(?:ban|kick|timeout|mute|delete|purge|clear|lock|unlock|create|rename|add|remove)(?=\s|$)/iu;
+  if (!text || negatedArabic.test(text) || negatedEnglish.test(text)) return null;
 
   let match;
   if (/(?:احذف|امسح|نظف|delete|purge|clear)\s*(?:آخر\s*)?(\d{1,3})\s*(?:رسالة|رسائل|messages?|msgs?)?/iu.test(text)) {
