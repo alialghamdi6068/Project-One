@@ -94,3 +94,8 @@ test("blocks negated channel, role, and timeout actions with indirect wording", 
   assert.equal(parseServerAction("يا ASTRO لا تعطيه تايم اوت 10m " + target, "12345678901234568"), null);
   assert.equal(parseServerAction("يا ASTRO لا تسوي له باند " + target, "12345678901234568"), null);
 });
+
+test("recognizes negation followed by punctuation", () => {
+  assert.equal(parseServerAction("يا ASTRO لا تحظر، <@12345678901234567>"), null);
+  assert.equal(parseServerAction("please don't ban, <@12345678901234567>"), null);
+});
