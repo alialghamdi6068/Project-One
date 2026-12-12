@@ -12,6 +12,11 @@ test("project file manager reads an allowed project file", () => {
   assert.match(content, /astro-discord-ai/);
 });
 
+test("project file manager can read safe example config and test files", () => {
+  assert.match(readProjectFile("config.example.js"), /PUT_DISCORD_BOT_TOKEN_HERE/);
+  assert.match(readProjectFile("test/file-manager.test.js"), /project file manager/);
+});
+
 test("project file manager blocks secrets and traversal", () => {
   assert.throws(() => readProjectFile("config.local.js"));
   assert.throws(() => readProjectFile("../package.json"));
