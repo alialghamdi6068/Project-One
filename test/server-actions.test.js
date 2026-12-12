@@ -30,3 +30,13 @@ test("requires a strictly higher role for hierarchy-sensitive actions", () => {
   assert.equal(hasStrictlyHigherRole(actor, target), true);
   assert.equal(hasStrictlyHigherRole({ roles: { highest: { comparePositionTo: () => 0 } } }, target), false);
 });
+
+test("server owner has authority over member hierarchy", async () => {
+  const { hasStrictlyHigherRole } = await import("../src/server-actions.js");
+  const owner = { id: "owner", roles: { highest: { comparePositionTo: () => -1 } } };
+  const target = { id: "member", roles: { highest: {} } };
+  assert.equal(hasStrictlyHigherRole(owner, target, "owner"), true);
+});
+test("parses room names introduced by 'its name is'", () => {
+  assert.deepEqual(parseServerAction("أنشئ روم اسمه chat"), { action: "channelCreate", name: "chat", channelType: "text" });
+});
