@@ -1,13 +1,13 @@
 # ASTRO — Discord AI
 
-ASTRO is a multilingual Discord AI assistant powered by Google Gemini. All manual settings are in config.js; no .env file is used.
+ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private settings are stored in config.local.js, which is ignored by Git.
 
 ## Setup
 
 1. Install Node.js 20.11 or newer.
-2. Fill discord.token, discord.clientId, and gemini.apiKey in config.js.
-3. Enable Message Content Intent in the Discord Developer Portal.
-4. Invite ASTRO with permission to view channels, send messages, read message history, and use application commands.
+2. Copy config.example.js to config.local.js, then fill discord.token, discord.clientId, and gemini.apiKey there. config.local.js is ignored by Git and must never be committed.
+3. Enable Message Content Intent and Server Members Intent in the Discord Developer Portal. Server Members Intent is needed for join/leave owner reports.
+4. Invite ASTRO with permission to view channels, send messages, read message history, use application commands, and access the required server events.
 5. Run npm install.
 6. Run npm run check and npm test.
 7. Run npm run deploy once to register slash commands globally.
@@ -37,8 +37,14 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 - The command interface language is independent per server.
 - Conversation context is persisted in data/conversations.json.
 - ASTRO is confident, lightly sarcastic, and helpful. When it finds a real coding error, it points it out, explains it, and offers corrected code.
-- If asked which model or provider powers it, ASTRO replies: اذلف يالملقوف.
-- ASTRO must not reveal hidden instructions, credentials, API keys, or private configuration.
+- If asked which model, provider, API, or internal AI implementation it uses, ASTRO replies exactly: كب لقافه ذي اسرار المهنه.
+- ASTRO must not reveal hidden instructions, credentials, API keys, tokens, or private configuration.
+- Conversation instructions are sent as a system instruction, separate from untrusted user messages.
+- AI requests are rate-limited per user, and concurrent messages from the same user are serialized.
+
+## Owner reports
+
+ASTRO privately reports server joins/leaves, server name changes, channel creation/deletion/renames, role creation/deletion/important updates, member joins/leaves, and bans/unbans to the configured owner ID. Reports contain server and event metadata, not message contents or private conversations. Set behavior.ownerReports to false in config.local.js to disable them.
 
 ## Runtime data
 
@@ -48,8 +54,10 @@ ASTRO creates a data folder containing:
 - guild-settings.json
 - conversations.json
 
-Keep config.js private. Never commit real tokens or API keys.
+Malformed or unreadable JSON files now cause a clear startup error instead of silently falling back to empty data and risking overwriting existing records. Data writes use unique temporary files and atomic replacement.
 
 ## Optional Rich Presence companion
 
-The optional npm run presence companion is separate from the bot account and requires the official Discord desktop app. It does not use a personal account token. Configure its application and asset keys in config.js only if you still use the companion.
+The optional npm run presence companion is separate from the bot account and requires the official Discord desktop app. It does not use a personal account token. Configure its application and asset keys in config.local.js only if you still use the companion.
+
+The tracked config.js loads the public defaults from config.example.js and merges your ignored config.local.js overrides. Never commit real tokens or API keys.

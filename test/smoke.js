@@ -3,6 +3,8 @@ import config from "../config.js";
 import { commandsJson } from "../src/commands.js";
 
 assert.equal(config.discord.ownerId, "1293157778030071920");
+assert.equal(config.behavior.ownerReports, true);
+assert.equal(config.behavior.aiRateLimitMaxRequests, 5);
 assert.equal(config.gemini.model, "gemini-2.5-flash");
 assert.equal(config.presence.text, "ASTRO • AI Assistant");
 

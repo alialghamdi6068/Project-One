@@ -1,38 +1,23 @@
-/**
- * ASTRO Discord AI configuration.
- * Fill in all required values manually. No .env file is used.
- * Never publish real tokens or API keys.
- */
-export default {
-  discord: {
-    token: "PUT_DISCORD_BOT_TOKEN_HERE",
-    clientId: "PUT_DISCORD_APPLICATION_ID_HERE",
-    ownerId: "1293157778030071920"
-  },
-  gemini: {
-    apiKey: "PUT_GEMINI_API_KEY_HERE",
-    model: "gemini-2.5-flash"
-  },
-  presence: {
-    enabled: true,
-    status: "online",
-    type: "Watching",
-    text: "ASTRO • AI Assistant"
-  },
-  // Optional Windows Rich Presence companion for your personal Discord desktop app.
-  // This is separate from the bot and must never use a personal account token.
-  desktopPresence: {
-    enabled: false,
-    applicationId: "PUT_DISCORD_APPLICATION_ID_HERE",
-    details: "Ali Studio",
-    state: "Astro",
-    largeImageKey: "ali-studio-large",
-    largeImageText: "Ali Studio",
-    smallImageKey: "ali-studio-small",
-    smallImageText: "Developer",
-    buttons: []
-  },
-  behavior: {
-    maxHistoryMessages: 12
+import exampleConfig from "./config.example.js";
+
+let localConfig = {};
+try {
+  localConfig = (await import("./config.local.js")).default ?? {};
+} catch (error) {
+  if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
+}
+
+function mergeConfig(base, override) {
+  const merged = { ...base };
+  for (const [key, value] of Object.entries(override ?? {})) {
+    if (value && typeof value === "object" && !Array.isArray(value) &&
+        base[key] && typeof base[key] === "object" && !Array.isArray(base[key])) {
+      merged[key] = mergeConfig(base[key], value);
+    } else {
+      merged[key] = value;
+    }
   }
-};
+  return merged;
+}
+
+export default mergeConfig(exampleConfig, localConfig);

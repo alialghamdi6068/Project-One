@@ -8,8 +8,8 @@
     "start": "node src/index.js",
     "deploy": "node src/deploy-commands.js",
     "presence": "node src/desktop-presence.js",
-    "check": "node --check src/index.js && node --check src/commands.js && node --check src/deploy-commands.js && node --check config.js",
-    "test": "node test/smoke.js"
+    "check": "node --check src/index.js && node --check src/storage.js && node --check src/commands.js && node --check src/deploy-commands.js && node --check src/desktop-presence.js && node --check config.js && node --check config.example.js",
+    "test": "node --test test/*.test.js && node test/smoke.js"
   },
   "engines": { "node": ">=20.11.0" },
   "dependencies": {
