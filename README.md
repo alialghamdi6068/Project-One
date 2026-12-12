@@ -7,7 +7,7 @@ ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private s
 1. Install Node.js 20.11 or newer.
 2. Copy config.example.js to config.local.js, then fill discord.token, discord.clientId, and gemini.apiKey there. config.local.js is ignored by Git and must never be committed.
 3. Enable Message Content Intent and Server Members Intent in the Discord Developer Portal. Server Members Intent is needed for join/leave owner reports.
-4. Invite ASTRO with permission to view channels, send messages, read message history, use application commands, Ban Members, and access the required server events.
+4. Invite ASTRO with View Channels, Send Messages, Read Message History, Use Application Commands, Ban Members, Kick Members, Moderate Members, Manage Messages, and the required server events. Grant only the permissions you intend ASTRO to use.
 5. Run npm install.
 6. Run npm run check and npm test.
 7. Run npm run deploy once to register slash commands globally.
@@ -44,10 +44,10 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 
 ## Conversational moderation
 
-- In an AI-enabled server channel, members can ask ASTRO naturally to ban a mentioned member.
-- The requester must have Discord Ban Members permission. ASTRO must also have it, and both role hierarchies must be above the target.
+- In any channel where ASTRO is mentioned or directly replied to, or in the channel selected with /setroom, members can ask ASTRO naturally to ban, kick, or timeout a mentioned member, or delete 1–100 recent messages from that channel.
+- The requester and ASTRO must both have the matching Discord permission: Ban Members, Kick Members, Moderate Members, or Manage Messages. Both role hierarchies must be above the target for member actions.
 - ASTRO asks for explicit confirmation in the same channel. Confirmation expires after 60 seconds and is bound to the same requester and server.
-- The server owner, requester, and ASTRO itself cannot be banned through this flow. Successful actions are privately reported to the configured owner.
+- The server owner, requester, and ASTRO itself cannot be targeted by member actions. Discord bulk deletion cannot remove messages older than 14 days. Successful actions are privately reported to the configured owner.
 
 ## Owner reports
 
