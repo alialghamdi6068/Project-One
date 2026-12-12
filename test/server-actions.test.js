@@ -80,9 +80,9 @@ test("distinguishes lock and unlock phrases", () => {
 test("does not execute negated actions when ASTRO is mentioned first", () => {
   const target = "<@12345678901234567>";
   const bot = "<@99999999999999999>";
-  assert.equal(parseServerAction(\`${bot} لا تبند \`${target}\`, "12345678901234568", ["99999999999999999"]), null);
-  assert.equal(parseServerAction(\`يا ASTRO لا تحظر \`${target}\`, "12345678901234568"), null);
-  assert.equal(parseServerAction(\`please don't ban \`${target}\`), null);
-  assert.equal(parseServerAction(\`${bot} لا تسوي باند \`${target}\`, "12345678901234568", ["99999999999999999"]), null);
-  assert.equal(parseServerAction(\`${bot} لا تحذف 25 رسالة\`, "12345678901234568", ["99999999999999999"]), null);
+  assert.equal(parseServerAction(bot + " لا تبند " + target, "12345678901234568", ["99999999999999999"]), null);
+  assert.equal(parseServerAction("يا ASTRO لا تحظر " + target, "12345678901234568"), null);
+  assert.equal(parseServerAction("please don't ban " + target), null);
+  assert.equal(parseServerAction(bot + " لا تسوي باند " + target, "12345678901234568", ["99999999999999999"]), null);
+  assert.equal(parseServerAction(bot + " لا تحذف 25 رسالة", "12345678901234568", ["99999999999999999"]), null);
 });
