@@ -13,6 +13,28 @@ ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private s
 7. Run npm run deploy once to register slash commands globally.
 8. Run npm start.
 
+## ASTRO bot staff
+
+ASTRO has three separate bot-level roles. These roles are stored in `data/bot-access.json` and are unrelated to Discord server roles:
+
+- **Bot Owner** — the configured `discord.ownerId` only. Can appoint or remove Bot Managers and has full bot-level access. The owner cannot be blacklisted.
+- **Bot Manager** — appointed or removed only by the Bot Owner with `/botmanager`. Can appoint or remove Bot Admins and use bot blacklist tools.
+- **Bot Admin** — appointed or removed by a Bot Owner or Bot Manager with `/botadmin`. Can use blacklist tools only; cannot manage bot staff, owner settings, hosting, or bot configuration.
+
+Commands:
+- `/botmanager add user:@user`, `remove`, `list` — Bot Owner only.
+- `/botadmin add user:@user`, `remove`, `list` — Bot Owner or Bot Manager.
+- `/blacklist` and `/serverblacklist` — Bot Owner, Bot Manager, or Bot Admin.
+- `/servers` — Bot Owner only.
+
+The Bot Owner is protected from being added to the user blacklist. Bot staff commands are server-only; they cannot be run from DMs.
+
+## Plugins
+
+ASTRO automatically discovers top-level `.js` files in `plugins/` at startup. Each file exports a default plugin object with `name`, `version`, `description`, and `setup(api)`. Plugins can subscribe to Discord.js events and register slash commands without editing core files. Run `npm run deploy` after adding or changing plugin slash commands, then restart ASTRO. See [plugins/README.md](plugins/README.md) and the working [astrohello example](plugins/astrohello.js).
+
+Plugins run with the same Node.js process permissions as ASTRO and must be treated as trusted code. ASTRO does not download plugins or install dependencies automatically. A broken plugin is logged and skipped without preventing other plugins from loading.
+
 ## Commands
 
 - /setroom channel:#channel — Administrator only. Selects the AI channel for that server.
