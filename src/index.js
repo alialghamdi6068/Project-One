@@ -14,6 +14,8 @@ import { loadPlugins } from "./plugin-registry.js";
 import { commandsJson } from "./commands.js";
 import { parseOwnerFileRequest } from "./owner-tools.js";
 import { listProjectFiles, readProjectFile } from "./file-manager.js";
+import { addTraining, removeTraining, buildTrainingContext } from "./training.js";
+import { normalizeMaintenance, canUseDuringMaintenance } from "./maintenance.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -38,7 +40,9 @@ const dataFiles = {
   servers: path.join(dataDir, "blacklist-servers.json"),
   guilds: path.join(dataDir, "guild-settings.json"),
   conversations: path.join(dataDir, "conversations.json"),
-  botAccess: path.join(dataDir, "bot-access.json")
+  botAccess: path.join(dataDir, "bot-access.json"),
+  training: path.join(dataDir, "training.json"),
+  maintenance: path.join(dataDir, "maintenance.json")
 };
 
 
@@ -48,6 +52,8 @@ let serverBlacklist = readJson(dataFiles.servers, {});
 let guildSettings = readJson(dataFiles.guilds, {});
 let conversations = readJson(dataFiles.conversations, {});
 let botAccess = normalizeBotAccess(readJson(dataFiles.botAccess, { managers: [], admins: [] }));
+let trainingEntries = readJson(dataFiles.training, {});
+let maintenanceState = normalizeMaintenance(readJson(dataFiles.maintenance, {}));
 const ai = new GoogleGenAI({ apiKey: config.gemini.apiKey });
 const client = new Client({
   intents: [
@@ -205,14 +211,21 @@ async function notifyOwner(title, description) {
   }
 }
 
-function reportGuildEvent(guild, title, details) {
-  const name = String(guild.name || "Unknown server").replace(/[`*_~|]/g, "").slice(0, 180);
-  return notifyOwner(title,
-    "**Server:** " + name + "\n" +
-    "**Server ID:** " + guild.id + "\n" +
-    "**Members:** " + (guild.memberCount ?? "Unknown") + "\n\n" +
-    String(details).slice(0, 2500));
+const recentErrorReports = new Map();
+function reportOwnerError(context, error) {
+  const details = String(error?.stack || error?.message || error || "Unknown error").slice(0, 2600);
+  const key = context + ":" + details.slice(0, 160);
+  const now = Date.now();
+  if (now - (recentErrorReports.get(key) || 0) < 60000) return;
+  recentErrorReports.set(key, now);
+  if (recentErrorReports.size > 100) {
+    for (const [item, timestamp] of recentErrorReports) if (now - timestamp > 60000) recentErrorReports.delete(item);
+  }
+  console.error("[ASTRO ERROR] " + context + ": " + details);
+  void notifyOwner("ASTRO error: " + context, details);
 }
+function canManageBot(userId) { return owner(userId) || hasBotAccess(botAccess, "manager", userId); }
+function isMaintenanceExempt(userId) { return canUseDuringMaintenance(maintenanceState, userId, ownerId, botAccess.managers); }
 
 function parseDuration(raw) {
   if (!raw || !raw.trim()) return { expiresAt: null, label: "Permanent" };
