@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseServerAction, permissionForAction, hasStrictlyHigherRole } from "../src/server-actions.js";
+import { PermissionsBitField } from "discord.js";
+
+test("parses conversational moderation and requires a mention", () => {
+  assert.deepEqual(parseServerAction("بند <@12345678901234567>"), { action: "ban", targetId: "12345678901234567" });
+  assert.equal(parseServerAction("بند فلان"), null);
+  assert.deepEqual(parseServerAction("احذف آخر 25 رسالة"), { action: "purge", count: 25 });
+});
+
+test("parses channel and role administration from natural language", () => {
+  assert.deepEqual(parseServerAction("أنشئ روم announcements"), { action: "channelCreate", name: "announcements", channelType: "text" });
+  assert.deepEqual(parseServerAction("اقفل الروم", "12345678901234567"), { action: "channelLock", channelId: "12345678901234567" });
+  assert.deepEqual(parseServerAction("عط <@12345678901234567> رتبة <@&12345678901234568>"), {
+    action: "roleAdd", targetId: "12345678901234567", roleId: "12345678901234568"
+  });
+});
+
+test("maps every action to a Discord permission", () => {
+  assert.equal(permissionForAction("ban"), PermissionsBitField.Flags.BanMembers);
+  assert.equal(permissionForAction("channelCreate"), PermissionsBitField.Flags.ManageChannels);
+  assert.equal(permissionForAction("roleAdd"), PermissionsBitField.Flags.ManageRoles);
+  assert.equal(permissionForAction("unknown"), null);
+});
+
+test("requires a strictly higher role for hierarchy-sensitive actions", () => {
+  const actor = { roles: { highest: { comparePositionTo: () => 1 } } };
+  const target = { roles: { highest: {} } };
+  assert.equal(hasStrictlyHigherRole(actor, target), true);
+  assert.equal(hasStrictlyHigherRole({ roles: { highest: { comparePositionTo: () => 0 } } }, target), false);
+});
