@@ -27,6 +27,14 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
     return count >= 1 && count <= 100 ? { action: "purge", count } : null;
   }
 
+  if (/(?:فك\s*(?:التايم\s*اوت|تايم\s*اوت|الميوت)|untimeout)/iu.test(text)) {
+    const userId = targetId(text, mention, ignoredUserIds);
+    return userId ? { action: "timeoutRemove", targetId: userId } : null;
+  }
+  if (/(?:فك\s*(?:الباند|باند)|unban)/iu.test(text)) {
+    const userId = targetId(text, mention, ignoredUserIds);
+    return userId ? { action: "unban", targetId: userId } : null;
+  }
   if (/(?:تايم\s*اوت|timeout|mute)/iu.test(text)) {
     const userId = targetId(text, mention, ignoredUserIds);
     const duration = text.match(/(\d{1,5})\s*(m|min|minutes?|دقيقة|دقايق|h|hours?|ساعة|ساعات|d|days?|يوم|ايام)/iu);
@@ -46,8 +54,8 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
     return userId ? { action: "kick", targetId: userId } : null;
   }
 
-  if (/(?:انشئ|أنشئ|سو|سوي|create)\s+(?:روم|قناة|channel)/iu.test(text)) {
-    const name = cleanName(text.replace(/^.*?(?:روم|قناة|channel)\s*/iu, "").replace(/^(?:اسمه|اسمها|باسم)\s*/iu, "").split(/\s+(?:نوعه|type)\s+/iu)[0]);
+  if (/(?:انشئ|أنشئ|سو|سوي|create)\s+(?:روم|قناة|channel|كاتيجوري|category)/iu.test(text)) {
+    const name = cleanName(text.replace(/^.*?(?:روم|قناة|channel|كاتيجوري|category)\s*/iu, "").replace(/^(?:اسمه|اسمها|باسم)\s*/iu, "").split(/\s+(?:نوعه|type)\s+/iu)[0]);
     if (!name) return null;
     return { action: "channelCreate", name, channelType: /(?:كاتيجوري|category)/iu.test(text) ? "category" : /(?:صوتي|فويس|voice)/iu.test(text) ? "voice" : "text" };
   }
@@ -97,7 +105,7 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
 
 export function permissionForAction(action) {
   const map = {
-    ban: FLAGS.BanMembers, unban: FLAGS.BanMembers, kick: FLAGS.KickMembers, timeout: FLAGS.ModerateMembers, timeoutRemove: FLAGS.ModerateMembers,
+    ban: FLAGS.BanMembers, unban: FLAGS.BanMembers, unban: FLAGS.BanMembers, kick: FLAGS.KickMembers, timeout: FLAGS.ModerateMembers, timeoutRemove: FLAGS.ModerateMembers, timeoutRemove: FLAGS.ModerateMembers,
     purge: FLAGS.ManageMessages, channelCreate: FLAGS.ManageChannels,
     channelDelete: FLAGS.ManageChannels, channelRename: FLAGS.ManageChannels,
     channelLock: FLAGS.ManageChannels, channelUnlock: FLAGS.ManageChannels,
