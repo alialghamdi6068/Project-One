@@ -1,12 +1,22 @@
-import config from "../config.js";
 import assert from "node:assert/strict";
+import config from "../config.js";
+import { commandsJson } from "../src/commands.js";
 
 assert.equal(config.discord.ownerId, "1293157778030071920");
-assert.equal(config.presence.type, "Watching");
-assert.equal(config.presence.text, "Ali Studio");
-assert.ok(["online", "idle", "dnd", "invisible"].includes(config.presence.status));
-assert.ok(Array.isArray(config.moderation.blockedWords));
-assert.equal(config.desktopPresence.details, "Ali Studio");
-assert.ok(typeof config.desktopPresence.applicationId === "string");
-assert.ok(Array.isArray(config.desktopPresence.buttons));
-console.log("Smoke tests passed.");
+assert.equal(config.gemini.model, "gemini-2.5-flash");
+assert.equal(config.presence.text, "ASTRO • AI Assistant");
+
+const names = commandsJson.map(command => command.name).sort();
+assert.deepEqual(names, ["blacklist", "language", "serverblacklist", "servers", "setroom"]);
+
+const userBlacklist = commandsJson.find(command => command.name === "blacklist");
+assert.deepEqual(userBlacklist.options.map(option => option.name), ["add", "remove", "list"]);
+
+const serverBlacklist = commandsJson.find(command => command.name === "serverblacklist");
+assert.deepEqual(serverBlacklist.options.map(option => option.name), ["add", "remove", "list"]);
+
+const language = commandsJson.find(command => command.name === "language");
+const choices = language.options[0].options[0].choices.map(choice => choice.value);
+assert.deepEqual(choices.sort(), ["ar", "en"]);
+
+console.log("ASTRO smoke tests passed.");
