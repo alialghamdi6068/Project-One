@@ -224,6 +224,34 @@ function reportOwnerError(context, error) {
   console.error("[ASTRO ERROR] " + context + ": " + details);
   void notifyOwner("ASTRO error: " + context, details);
 }
+function watchProjectFiles() {
+  const pending = new Set();
+  let timer = null;
+  for (const directory of ["src", "plugins"]) {
+    const absolute = path.resolve(directory);
+    if (!fs.existsSync(absolute)) continue;
+    try {
+      const watcher = fs.watch(absolute, { recursive: true }, (eventType, filename) => {
+        if (!filename) return;
+        const relative = path.relative(process.cwd(), path.join(absolute, String(filename))).replace(/\\\\/g, "/");
+        if (!relative || relative.startsWith("data/") || relative.includes("node_modules")) return;
+        pending.add(relative + " (" + eventType + ")");
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          const changed = [...pending];
+          pending.clear();
+          timer = null;
+          void reportOwnerChange("ASTRO project files changed",
+            changed.slice(0, 30).join("\\n") + (changed.length > 30 ? "\\n…and " + (changed.length - 30) + " more." : ""));
+        }, 2500);
+      });
+      watcher.on("error", error => reportOwnerError("Project file watcher", error));
+    } catch (error) {
+      reportOwnerError("Could not watch project files in " + directory, error);
+    }
+  }
+}
+
 function canManageBot(userId) { return owner(userId) || hasBotAccess(botAccess, "manager", userId); }
 function isMaintenanceExempt(userId) { return canUseDuringMaintenance(maintenanceState, userId, ownerId, botAccess.managers); }
 
@@ -913,6 +941,7 @@ client.on(Events.GuildCreate, async guild => {
 
 client.once(Events.ClientReady, async readyClient => {
   console.log("ASTRO is online as " + readyClient.user.tag);
+  watchProjectFiles();
   if (config.presence.enabled) {
     const types = {
       Playing: ActivityType.Playing,
