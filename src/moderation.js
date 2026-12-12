@@ -1,6 +1,6 @@
 const SNOWFLAKE = String.raw`\d{17,20}`;
 
-export function parseBanRequest(content) {
+export function parseBanRequest(content, ignoredUserIds = []) {
   const text = String(content ?? "").trim();
   if (!text || /(?:لا\s+تحظر|لا\s+تبند|don't\s+ban|do\s+not\s+ban)/iu.test(text)) return null;
 
