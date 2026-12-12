@@ -528,7 +528,11 @@ client.on(Events.MessageCreate, async message => {
 });
 
 client.on(Events.GuildCreate, async guild => {
-  void reportGuildEvent(guild, "ASTRO joined a server", "ASTRO has been added to this server.");
+  // Discord replays GUILD_CREATE for every existing server during initial startup.
+  // Only report a join when the client was already ready.
+  if (client.isReady()) {
+    void reportGuildEvent(guild, "ASTRO joined a server", "ASTRO has been added to this server.");
+  }
   cleanExpired();
   if (!active(serverBlacklist[guild.id])) return;
   try {
