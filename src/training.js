@@ -14,7 +14,7 @@ export function addTraining(entries = {}, input = {}) {
   const content = String(input.content ?? "").trim();
   if (!key || !category || !content) throw new Error("Training name, category and content are required.");
   if (content.length > MAX_ENTRY_CHARS) throw new Error("Training content exceeds 50,000 characters.");
-  state[key] = { name, category, content, updatedAt: Date.now() };
+  state[key] = { name, category, content, userId: /^\\d{17,20}$/.test(String(input.userId ?? "")) ? String(input.userId) : null, updatedAt: Date.now() };
   return { entries: state, key, changed: true };
 }
 
@@ -26,9 +26,9 @@ export function removeTraining(entries = {}, name) {
   return { entries: state, changed: true };
 }
 
-export function buildTrainingContext(entries = {}) {
+export function buildTrainingContext(entries = {}, userId = null) {
   const values = Object.values(entries && typeof entries === "object" ? entries : {});
-  const styles = values.filter(item => item?.category === "style");
+  const styles = values.filter(item => item?.category === "style" && (!item.userId || String(item.userId) === String(userId ?? "")));
   const knowledge = values.filter(item => item?.category === "knowledge");
   const sections = [];
   if (styles.length) sections.push("[OWNER TRAINING — STYLE]\n" + styles.map(item => "- " + item.name + ": " + item.content).join("\n"));
