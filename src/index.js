@@ -450,7 +450,7 @@ async function handleConversationalModeration(message) {
 
   async function resolveAndValidate(action, requester, botMember) {
     const permission = permissionForAction(action.action);
-    if (!permission || !requester?.permissions.has(permission)) {
+    if (!permission || (!requester || (requester.id !== message.guild.ownerId && !requester.permissions.has(permission)))) {
       return { error: "ما عندك صلاحية Discord المطلوبة لهالإجراء." };
     }
     if (!botMember?.permissions.has(permission)) {
@@ -585,6 +585,12 @@ async function handleConversationalModeration(message) {
     }
     return false;
   }
+
+  const referencedMessage = message.reference?.messageId
+    ? await message.channel.messages.fetch(message.reference.messageId).catch(() => null)
+    : null;
+  const addressedToAstro = message.mentions.has(client.user) || referencedMessage?.author?.id === client.user.id;
+  if (!addressedToAstro) return false;
 
   const action = parseServerAction(message.content, message.channelId, [client.user.id]);
   if (!action) return false;
