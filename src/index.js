@@ -276,6 +276,9 @@ async function onUserBlacklist(interaction) {
 
   if (sub === "add") {
     const user = interaction.options.getUser("user", true);
+    if (user.id === ownerId) {
+      return interaction.reply({ content: "مالك ASTRO محمي وما يقدر أحد يضيفه للقائمة السوداء.", ephemeral: true });
+    }
     const duration = parseDuration(interaction.options.getString("duration"));
     if (!duration) return interaction.reply({ content: tr(interaction.guildId, "invalidDuration"), ephemeral: true });
     userBlacklist[user.id] = { expiresAt: duration.expiresAt, addedAt: Date.now() };
