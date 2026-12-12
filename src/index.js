@@ -123,6 +123,11 @@ function allowAiRequest(userId) {
   const windowMs = Math.max(10000, Math.min(300000, Number(config.behavior.aiRateLimitWindowMs) || 30000));
   const maxRequests = Math.max(1, Math.min(30, Number(config.behavior.aiRateLimitMaxRequests) || 5));
   const current = aiRateLimits.get(userId);
+  if (aiRateLimits.size > 2000) {
+    for (const [id, entry] of aiRateLimits) {
+      if (now - entry.startedAt >= windowMs) aiRateLimits.delete(id);
+    }
+  }
   if (!current || now - current.startedAt >= windowMs) {
     aiRateLimits.set(userId, { startedAt: now, count: 1 });
     return true;
@@ -454,7 +459,8 @@ client.on(Events.MessageCreate, async message => {
     const selectedChannel = message.guildId ? guildSettings[message.guildId]?.aiChannelId : null;
     const inAiChannel = Boolean(selectedChannel && message.channelId === selectedChannel);
     const mentioned = message.mentions.has(client.user);
-    if (!inAiChannel && !mentioned) return;
+    const ownerDirectMessage = !message.guildId && owner(message.author.id);
+    if (!inAiChannel && !mentioned && !ownerDirectMessage) return;
 
     if (!allowAiRequest(message.author.id)) {
       await message.reply({
@@ -540,6 +546,25 @@ client.on(Events.GuildMemberAdd, member => {
 client.on(Events.GuildMemberRemove, member => {
   void reportGuildEvent(member.guild, "Member left or was removed",
     member.user.tag + " (" + member.id + ") left or was removed from the server.");
+});
+
+client.on(Events.GuildMemberUpdate, (oldMember, newMember) => {
+  const before = new Set(oldMember.roles.cache.keys());
+  const after = new Set(newMember.roles.cache.keys());
+  const added = [...after].filter(id => !before.has(id));
+  const removed = [...before].filter(id => !after.has(id));
+  const roleNames = ids => ids.map(id => newMember.guild.roles.cache.get(id)?.name || id).slice(0, 8);
+  const details = [];
+  if (added.length) details.push("Roles added: " + roleNames(added).join(", "));
+  if (removed.length) details.push("Roles removed: " + roleNames(removed).join(", "));
+  if (oldMember.nickname !== newMember.nickname) {
+    details.push("Nickname changed from " + (oldMember.nickname || oldMember.user.username) +
+      " to " + (newMember.nickname || newMember.user.username));
+  }
+  if (details.length) {
+    void reportGuildEvent(newMember.guild, "Member updated",
+      newMember.user.tag + " (" + newMember.id + ")\n" + details.join("\n"));
+  }
 });
 
 client.once(Events.ClientReady, async readyClient => {
