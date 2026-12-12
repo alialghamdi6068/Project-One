@@ -556,9 +556,10 @@ client.on(Events.InteractionCreate, async interaction => {
       return interaction.reply({ content: "ASTRO is under maintenance. " + (maintenanceState.reason || "Please try again later."), ephemeral: true });
     }
     if (active(userBlacklist[interaction.user.id]) && !owner(interaction.user.id)) {
-          content: lang(message.guildId) === "ar"
-            ? "ما تقدر تستخدم ASTRO حالياً لأن حسابك بالقائمة السوداء."
-            : "You are blacklisted from using ASTRO.",
+      return interaction.reply({ content: "ما تقدر تستخدم ASTRO حالياً لأن حسابك بالقائمة السوداء.", ephemeral: true });
+    }
+    if (interaction.commandName === "setroom") {
+      if (!interaction.guildId) return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
       return await onSetRoom(interaction);
     }
     if (interaction.commandName === "language") {
@@ -838,8 +839,8 @@ client.on(Events.MessageCreate, async message => {
       if (!message.guildId || message.channelId === selectedChannel || message.mentions.has(client.user)) {
         await message.reply({
           content: lang(message.guildId) === "ar"
-ما تقدر تستخدم ASTRO حالياً لأن حسابك بالقائمة السوداء.
-            : "You're blacklisted from using ASTRO. Take it elsewhere.",
+            ? "ما تقدر تستخدم ASTRO حالياً لأن حسابك بالقائمة السوداء."
+            : "You are blacklisted from using ASTRO.",
           allowedMentions: { repliedUser: false }
         });
       }
@@ -893,7 +894,11 @@ client.on(Events.MessageCreate, async message => {
     });
   } catch (error) {
     reportOwnerError("AI reply failed", error);
-      content: lang(message.guildId) === "ar" ? "واجهت خطأ وأنا أرد. تم إرسال تفاصيله للمالك، جرّب بعد شوي." : "I hit an error while replying. The owner has been notified; please try again shortly.",
+    await message.reply({
+      content: lang(message.guildId) === "ar"
+        ? "واجهت خطأ وأنا أرد. تم إرسال تفاصيله للمالك، جرّب بعد شوي."
+        : "I hit an error while replying. The owner has been notified; please try again shortly.",
+      allowedMentions: { repliedUser: false }
     }).catch(() => {});
   }
 });
