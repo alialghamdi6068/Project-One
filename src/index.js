@@ -548,9 +548,12 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.guildId && active(serverBlacklist[interaction.guildId])) {
       return interaction.reply({ content: tr(interaction.guildId, "serverBlocked"), ephemeral: true });
     }
+    if (maintenanceState.enabled && interaction.commandName !== "maintenance" && !isMaintenanceExempt(interaction.user.id)) {
+      return interaction.reply({ content: "ASTRO is under maintenance. " + (maintenanceState.reason || "Please try again later."), ephemeral: true });
+    }
     if (active(userBlacklist[interaction.user.id]) && !owner(interaction.user.id)) {
       return interaction.reply({
-ما تقدر تستخدم ASTRO حالياً لأن حسابك بالقائمة السوداء.
+"ما تقدر تستخدم ASTRO حالياً لأن حسابك بالقائمة السوداء."
         ephemeral: true
       });
     }
@@ -841,6 +844,13 @@ client.on(Events.MessageCreate, async message => {
       return;
     }
 
+    if (maintenanceState.enabled && !isMaintenanceExempt(message.author.id)) {
+      const addressed = !message.guildId || message.mentions.has(client.user) ||
+        (message.guildId && message.channelId === guildSettings[message.guildId]?.aiChannelId);
+      if (addressed) await message.reply({ content: "ASTRO تحت الصيانة حالياً. " + (maintenanceState.reason || "برجع لكم قريب."), allowedMentions: { repliedUser: false } }).catch(() => {});
+      return;
+    }
+
     if (message.guildId && active(serverBlacklist[message.guildId])) return;
 
     if (owner(message.author.id)) {
@@ -882,95 +892,17 @@ client.on(Events.MessageCreate, async message => {
   } catch (error) {
     reportOwnerError("AI reply failed", error);
     await message.reply({
-واجهت خطأ وأنا أرد. تم إرسال تفاصيله للمالك، جرّب بعد شوي.
+"واجهت خطأ وأنا أرد. تم إرسال تفاصيله للمالك، جرّب بعد شوي."
       allowedMentions: { repliedUser: false }
     }).catch(() => {});
   }
 });
 
 client.on(Events.GuildCreate, async guild => {
-  // Discord replays GUILD_CREATE for every existing server during initial startup.
-  // Only report a join when the client was already ready.
-  if (client.isReady()) {
-    void reportGuildEvent(guild, "ASTRO joined a server", "ASTRO has been added to this server.");
-  }
   cleanExpired();
   if (!active(serverBlacklist[guild.id])) return;
-  try {
-    await guild.leave();
-    console.log("Left blacklisted server " + guild.id);
-  } catch (error) {
-    console.error("Could not leave blacklisted server:", error);
-  }
-});
-
-client.on(Events.GuildDelete, guild => {
-  void reportGuildEvent(guild, "ASTRO left a server", "ASTRO was removed from or left this server.");
-});
-
-client.on(Events.GuildUpdate, (oldGuild, newGuild) => {
-  if (oldGuild.name !== newGuild.name) {
-    void reportGuildEvent(newGuild, "Server details changed", "Server name changed from \"" +
-      String(oldGuild.name).slice(0, 120) + "\" to \"" + String(newGuild.name).slice(0, 120) + "\".");
-  }
-});
-
-client.on(Events.GuildChannelCreate, channel => {
-  if (channel.guild) void reportGuildEvent(channel.guild, "Channel created", "A channel was created: #" + channel.name);
-});
-client.on(Events.GuildChannelDelete, channel => {
-  if (channel.guild) void reportGuildEvent(channel.guild, "Channel deleted", "A channel was deleted: #" + channel.name);
-});
-client.on(Events.GuildChannelUpdate, (oldChannel, newChannel) => {
-  if (newChannel.guild && oldChannel.name !== newChannel.name) {
-    void reportGuildEvent(newChannel.guild, "Channel renamed",
-      "Channel name changed from #" + oldChannel.name + " to #" + newChannel.name + ".");
-  }
-});
-
-client.on(Events.GuildRoleCreate, role => {
-  void reportGuildEvent(role.guild, "Role created", "A role was created: " + role.name);
-});
-client.on(Events.GuildRoleDelete, role => {
-  void reportGuildEvent(role.guild, "Role deleted", "A role was deleted: " + role.name);
-});
-client.on(Events.GuildRoleUpdate, (oldRole, newRole) => {
-  if (oldRole.name !== newRole.name || oldRole.permissions.bitfield !== newRole.permissions.bitfield) {
-    void reportGuildEvent(newRole.guild, "Role updated", "A role was changed: " + oldRole.name + " → " + newRole.name);
-  }
-});
-
-client.on(Events.GuildBanAdd, ban => {
-  void reportGuildEvent(ban.guild, "Member banned", "Banned member: " + ban.user.tag + " (" + ban.user.id + ").");
-});
-client.on(Events.GuildBanRemove, ban => {
-  void reportGuildEvent(ban.guild, "Member unbanned", "Unbanned member: " + ban.user.tag + " (" + ban.user.id + ").");
-});
-client.on(Events.GuildMemberAdd, member => {
-  void reportGuildEvent(member.guild, "Member joined", member.user.tag + " (" + member.id + ") joined the server.");
-});
-client.on(Events.GuildMemberRemove, member => {
-  void reportGuildEvent(member.guild, "Member left or was removed",
-    member.user.tag + " (" + member.id + ") left or was removed from the server.");
-});
-
-client.on(Events.GuildMemberUpdate, (oldMember, newMember) => {
-  const before = new Set(oldMember.roles.cache.keys());
-  const after = new Set(newMember.roles.cache.keys());
-  const added = [...after].filter(id => !before.has(id));
-  const removed = [...before].filter(id => !after.has(id));
-  const roleNames = ids => ids.map(id => newMember.guild.roles.cache.get(id)?.name || id).slice(0, 8);
-  const details = [];
-  if (added.length) details.push("Roles added: " + roleNames(added).join(", "));
-  if (removed.length) details.push("Roles removed: " + roleNames(removed).join(", "));
-  if (oldMember.nickname !== newMember.nickname) {
-    details.push("Nickname changed from " + (oldMember.nickname || oldMember.user.username) +
-      " to " + (newMember.nickname || newMember.user.username));
-  }
-  if (details.length) {
-    void reportGuildEvent(newMember.guild, "Member updated",
-      newMember.user.tag + " (" + newMember.id + ")\n" + details.join("\n"));
-  }
+  try { await guild.leave(); console.log("Left blacklisted server " + guild.id); }
+  catch (error) { reportOwnerError("Could not leave blacklisted server", error); }
 });
 
 client.once(Events.ClientReady, async readyClient => {
