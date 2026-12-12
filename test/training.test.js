@@ -31,3 +31,13 @@ test("training context separates knowledge from style guidance", () => {
   assert.match(context, /KNOWLEDGE/);
   assert.match(context, /STYLE/);
 });
+
+test("user-scoped style training applies only to the selected person", () => {
+  const entries = {
+    one: { name: "Formal Ali", category: "style", userId: "111", content: "Use formal language." },
+    two: { name: "Global", category: "style", content: "Be friendly." }
+  };
+  assert.match(buildTrainingContext(entries, "111"), /Use formal language/);
+  assert.doesNotMatch(buildTrainingContext(entries, "222"), /Use formal language/);
+  assert.match(buildTrainingContext(entries, "222"), /Be friendly/);
+});
