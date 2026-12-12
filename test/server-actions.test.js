@@ -56,7 +56,7 @@ test("parses category creation", () => {
 });
 
 test("parses role names and nicknames with spaces", () => {
-  assert.deepEqual(parseServerAction("أنشئ رتبة اسمها VIP"), { action: "roleCreate", name: "vip" });
+  assert.deepEqual(parseServerAction("أنشئ رتبة اسمها VIP"), { action: "roleCreate", name: "VIP" });
   assert.deepEqual(parseServerAction("غير لقب <@12345678901234567> إلى Ali Alghamdi"), {
     action: "nickname", targetId: "12345678901234567", name: "Ali Alghamdi"
   });
