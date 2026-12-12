@@ -556,13 +556,9 @@ client.on(Events.InteractionCreate, async interaction => {
       return interaction.reply({ content: "ASTRO is under maintenance. " + (maintenanceState.reason || "Please try again later."), ephemeral: true });
     }
     if (active(userBlacklist[interaction.user.id]) && !owner(interaction.user.id)) {
-      return interaction.reply({
-"ما تقدر تستخدم ASTRO حالياً لأن حسابك بالقائمة السوداء."
-        ephemeral: true
-      });
-    }
-    if (interaction.commandName === "setroom") {
-      if (!interaction.guildId) return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
+          content: lang(message.guildId) === "ar"
+            ? "ما تقدر تستخدم ASTRO حالياً لأن حسابك بالقائمة السوداء."
+            : "You are blacklisted from using ASTRO.",
       return await onSetRoom(interaction);
     }
     if (interaction.commandName === "language") {
@@ -897,9 +893,7 @@ client.on(Events.MessageCreate, async message => {
     });
   } catch (error) {
     reportOwnerError("AI reply failed", error);
-    await message.reply({
-"واجهت خطأ وأنا أرد. تم إرسال تفاصيله للمالك، جرّب بعد شوي."
-      allowedMentions: { repliedUser: false }
+      content: lang(message.guildId) === "ar" ? "واجهت خطأ وأنا أرد. تم إرسال تفاصيله للمالك، جرّب بعد شوي." : "I hit an error while replying. The owner has been notified; please try again shortly.",
     }).catch(() => {});
   }
 });
