@@ -14,7 +14,7 @@ export function addTraining(entries = {}, input = {}) {
   const content = String(input.content ?? "").trim();
   if (!key || !category || !content) throw new Error("Training name, category and content are required.");
   if (content.length > MAX_ENTRY_CHARS) throw new Error("Training content exceeds 50,000 characters.");
-  state[key] = { name, category, content, userId: /^\\d{17,20}$/.test(String(input.userId ?? "")) ? String(input.userId) : null, updatedAt: Date.now() };
+  state[key] = { name, category, content, userId: /^\d{17,20}$/.test(String(input.userId ?? "")) ? String(input.userId) : null, updatedAt: Date.now() };
   return { entries: state, key, changed: true };
 }
 
