@@ -41,3 +41,13 @@ test("user-scoped style training applies only to the selected person", () => {
   assert.doesNotMatch(buildTrainingContext(entries, "222"), /Use formal language/);
   assert.match(buildTrainingContext(entries, "222"), /Be friendly/);
 });
+
+test("addTraining stores a valid optional Discord user scope", () => {
+  const result = addTraining({}, {
+    name: "Only for Ali",
+    category: "style",
+    content: "Be extra formal.",
+    userId: "1293157778030071920"
+  });
+  assert.equal(result.entries["only-for-ali"].userId, "1293157778030071920");
+});
