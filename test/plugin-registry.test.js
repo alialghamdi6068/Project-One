@@ -42,10 +42,13 @@ test("loads top-level JavaScript plugins and registers commands and events", asy
     assert.deepEqual(registry.loaded, ["hello"]);
     assert.equal(registry.commands.length, 1);
     assert.equal(registry.commands[0].name, "pluginhello");
-    assert.equal(await registry.dispatchCommand({
+    let replyContent;
+    const handled = await registry.dispatchCommand({
       commandName: "pluginhello",
-      reply: async payload => payload.content
-    }), "hello");
+      reply: async payload => { replyContent = payload.content; }
+    });
+    assert.equal(handled, true);
+    assert.equal(replyContent, "hello");
     client.emit("ready");
     assert.equal(globalThis.__astroPluginEvent, true);
     delete globalThis.__astroPluginEvent;
@@ -92,7 +95,7 @@ test("rejects duplicate, reserved, invalid, and non-JavaScript plugin commands",
 test("does not expose bot owner privileges to bot managers or bot admins", async () => {
   const dir = await fixture();
   try {
-    await dir.write("roles.js", "export default { name: 'roles', setup(api) { globalThis.__astroRoleChecks = [api.isBotOwner('1293157778030071920'), api.isBotOwner('1293157778030071921'), api.hasBotRole('1293157778030071921', 'manager'), api.hasBotRole('1293157778030071922', 'admin'), api.hasBotRole('1293157778030071922', 'manager')]; } };");
+    await dir.write("roles.js", "export default { name: 'roles', setup(api) { globalThis.__astroRoleChecks = [api.isBotOwner('1293157778030071920'), api.isBotOwner('1293157778030071921'), api.isBotManager('1293157778030071921'), api.isBotAdmin('1293157778030071922'), api.isBotManager('1293157778030071922')]; } };");
     const registry = await loadPlugins({
       pluginDir: dir.root,
       ownerId: "1293157778030071920",
