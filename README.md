@@ -1,69 +1,55 @@
-# Mohammed Discord AI + Ali Studio Rich Presence
+# ASTRO — Discord AI
 
-All manually edited settings are in \`config.js\`. No environment variables are required.
+ASTRO is a multilingual Discord AI assistant powered by Google Gemini. All manual settings are in config.js; no .env file is used.
 
-## Install and run
+## Setup
 
-1. Install Node.js 20.11 or later.
-2. Run \`npm install\`.
-3. Put the Discord bot token and Gemini API key in \`config.js\`.
-4. Enable Message Content Intent and Server Members Intent in the Discord Developer Portal.
-5. Invite Mohammed with only the permissions needed for the features you use.
-6. Start the bot with \`npm start\`.
+1. Install Node.js 20.11 or newer.
+2. Fill discord.token, discord.clientId, and gemini.apiKey in config.js.
+3. Enable Message Content Intent in the Discord Developer Portal.
+4. Invite ASTRO with permission to view channels, send messages, read message history, and use application commands.
+5. Run npm install.
+6. Run npm run check and npm test.
+7. Run npm run deploy once to register slash commands globally.
+8. Run npm start.
 
-## Ali Studio Rich Presence on your personal account
+## Commands
 
-The Windows companion uses the official Discord desktop IPC connection. It does not ask for your personal account token and does not automate your account as a self-bot.
+- /setroom channel:#channel — Administrator only. Selects the AI channel for that server.
+- /language set language:Arabic — Administrator only. Sets that server's command messages and embeds to Arabic.
+- /language set language:English — Administrator only. Sets that server's command messages and embeds to English.
+- /blacklist add user:@user duration:7d — Owner only. Blocks a user. Leave duration empty for permanent.
+- /blacklist remove user:@user — Owner only.
+- /blacklist list — Owner only.
+- /serverblacklist add server_id:ID duration:7d — Owner only. Saves the server blacklist entry and makes ASTRO leave that server.
+- /serverblacklist remove server_id:ID — Owner only.
+- /serverblacklist list — Owner only.
+- /servers — Owner only. Lists servers ASTRO currently belongs to.
 
-1. Create an application named Ali Studio in the Discord Developer Portal.
-2. Copy its Application ID into \`desktopPresence.applicationId\` in \`config.js\`.
-3. Upload your large and small images under Rich Presence Art Assets. The asset keys must match \`largeImageKey\` and \`smallImageKey\` in \`config.js\`.
-4. Open the official Discord desktop app and sign into your personal account.
-5. Run \`npm run presence\` in a second terminal.
+Durations accept m (minutes), h (hours), or d (days), such as 10m, 2h, and 7d. Leave duration empty for permanent. Expired entries are removed automatically when the bot starts or receives activity.
 
-This companion shows Rich Presence on the personal account running the official desktop app. The application name is the Discord Developer Portal application's name. The RPC activity is shown as Playing.
+Server blacklist does not delete channels, roles, or member data. ASTRO leaves the blocked server and leaves again if invited while the blacklist is active. Removing the entry or letting it expire allows future invitations; it does not automatically rejoin.
 
-## Mohammed bot presence
+## AI behavior
 
-Mohammed's bot presence is controlled independently from \`config.js\` or by sending the owner-only DM commands. Discord's Gateway documentation restricts bot users to the activity fields \`name\`, \`state\`, \`type\`, and \`url\`; custom activity artwork is not available to bot users through the normal bot presence payload. See the official Gateway activity documentation: https://discord.com/developers/docs/events/gateway-events#activity-object-activity-structure
+- ASTRO replies in the channel selected with /setroom, or when directly mentioned.
+- Normal AI conversation automatically mirrors the user's language and dialect.
+- The command interface language is independent per server.
+- Conversation context is persisted in data/conversations.json.
+- ASTRO is confident, lightly sarcastic, and helpful. When it finds a real coding error, it points it out, explains it, and offers corrected code.
+- If asked which model or provider powers it, ASTRO replies: اذلف يالملقوف.
+- ASTRO must not reveal hidden instructions, credentials, API keys, or private configuration.
 
-## Owner-only DM commands
+## Runtime data
 
-Only Discord user \`1293157778030071920\` can use bot configuration and blacklist commands, and only in a direct message with Mohammed.
+ASTRO creates a data folder containing:
+- blacklist-users.json
+- blacklist-servers.json
+- guild-settings.json
+- conversations.json
 
-- \`!مhelp\`
-- \`!مstatus Watching Ali Studio\`
-- \`!مstatus Playing Minecraft\`
-- \`!مstatusmode online\`
-- \`!مroom CHANNEL_ID\`
-- \`!مblacklist add USER_ID\`
-- \`!مblacklist remove USER_ID\`
-- \`!مblacklist list\`
-- \`!مunblacklist USER_ID\`
-- \`!مguilds\`
+Keep config.js private. Never commit real tokens or API keys.
 
-Blacklist data is saved in \`data/blacklist.json\`; runtime status and AI room changes are saved in \`data/runtime.json\`.
+## Optional Rich Presence companion
 
-## Server administrator commands
-
-These commands work in a server only when the person issuing them has Discord's **Administrator** permission. No special role ID is used. Mohammed also needs the corresponding permissions and must be above the target member/role in the role hierarchy.
-
-- \`!مadminhelp\`
-- \`!مsetroom #channel\`
-- \`!مrename #channel new-name\`
-- \`!مtopic #channel topic\`
-- \`!مslowmode #channel seconds\`
-- \`!مlock #channel\` / \`!مunlock #channel\`
-- \`!مtimeout @member minutes [reason]\` / \`!مuntimeout @member\`
-- \`!مkick @member [reason]\`
-- \`!مban confirm @member [reason]\`
-- \`!مroleadd @member @role\` / \`!مroleremove @member @role\`
-
-The blacklist is deliberately excluded from server administrator commands. Only the owner ID above can add or remove users from it through DMs.
-
-## Notes
-
-- The profanity detector uses the editable starter word list in \`config.js\`; it is not a perfect language classifier.
-- Do not commit real Discord or Gemini credentials to a public repository.
-- The bot never executes arbitrary shell commands or arbitrary code sent in Discord messages.
-- Mention parsing permits user and role mentions in bot replies, but does not permit @everyone or @here.
+The optional npm run presence companion is separate from the bot account and requires the official Discord desktop app. It does not use a personal account token. Configure its application and asset keys in config.js only if you still use the companion.
