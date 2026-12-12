@@ -676,6 +676,7 @@ client.on(Events.MessageCreate, async message => {
     }
 
     if (message.guildId && active(serverBlacklist[message.guildId])) return;
+    if (message.guildId && await handleConversationalModeration(message)) return;
 
     const selectedChannel = message.guildId ? guildSettings[message.guildId]?.aiChannelId : null;
     const inAiChannel = Boolean(selectedChannel && message.channelId === selectedChannel);
@@ -687,8 +688,6 @@ client.on(Events.MessageCreate, async message => {
     const ownerDirectMessage = !message.guildId && owner(message.author.id);
     const hasPendingModeration = pendingModeration.has(message.guildId + ":" + message.author.id) && pendingModeration.get(message.guildId + ":" + message.author.id)?.channelId === message.channelId;
     if (!inAiChannel && !mentioned && !repliedToBot && !ownerDirectMessage && !hasPendingModeration) return;
-
-    if (message.guildId && await handleConversationalModeration(message)) return;
 
     if (!allowAiRequest(message.author.id)) {
       await message.reply({
