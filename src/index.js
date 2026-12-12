@@ -411,14 +411,14 @@ async function handleConversationalModeration(message) {
       if ([message.guild.ownerId, message.author.id, client.user.id].includes(target.id)) {
         return { error: "ما أقدر أنفذ الإجراء على مالك السيرفر أو عليك أو على نفسي." };
       }
-      if (!hasStrictlyHigherRole(requester, target) || !hasStrictlyHigherRole(botMember, target)) {
+      if (!hasStrictlyHigherRole(requester, target, message.guild.ownerId) || !hasStrictlyHigherRole(botMember, target, message.guild.ownerId)) {
         return { error: "ترتيب رتبتك ورتبتي لازم يكون أعلى من رتبة العضو المستهدف." };
       }
     }
     if (action.roleId) {
       role = await message.guild.roles.fetch(action.roleId).catch(() => null);
       if (!role || role.managed || role.id === message.guild.id) return { error: "الرتبة غير موجودة أو ما أقدر أعدلها." };
-      if (requester.roles.highest.comparePositionTo(role) <= 0 || botMember.roles.highest.comparePositionTo(role) <= 0) {
+      if ((requester.id !== message.guild.ownerId && requester.roles.highest.comparePositionTo(role) <= 0) || botMember.roles.highest.comparePositionTo(role) <= 0) {
         return { error: "لازم رتبتك ورتبتي تكون أعلى من الرتبة المطلوب تعديلها." };
       }
     }
