@@ -42,6 +42,27 @@ export const commandDefinitions = [
     return c;
   })(),
   (() => {
+    const c = new SlashCommandBuilder().setName("train").setDescription("Teach ASTRO knowledge and response style");
+    c.addSubcommand(s => s.setName("add").setDescription("Add or update a training entry")
+      .addStringOption(o => o.setName("name").setDescription("Training title").setRequired(true).setMaxLength(80))
+      .addStringOption(o => o.setName("category").setDescription("Knowledge or response style").setRequired(true)
+        .addChoices({ name: "Knowledge", value: "knowledge" }, { name: "Style", value: "style" }))
+      .addStringOption(o => o.setName("content").setDescription("Paste training text (up to 4,000 characters)").setRequired(false).setMaxLength(4000))
+      .addAttachmentOption(o => o.setName("file").setDescription("Upload a UTF-8 .txt or .md file for long training").setRequired(false)));
+    c.addSubcommand(s => s.setName("remove").setDescription("Remove a training entry")
+      .addStringOption(o => o.setName("name").setDescription("Training title").setRequired(true).setMaxLength(80)));
+    c.addSubcommand(s => s.setName("list").setDescription("List saved training entries"));
+    return c;
+  })(),
+  (() => {
+    const c = new SlashCommandBuilder().setName("maintenance").setDescription("Control ASTRO maintenance mode");
+    c.addSubcommand(s => s.setName("enable").setDescription("Enable maintenance mode")
+      .addStringOption(o => o.setName("reason").setDescription("Optional maintenance notice").setRequired(false).setMaxLength(300)));
+    c.addSubcommand(s => s.setName("disable").setDescription("Disable maintenance mode"));
+    c.addSubcommand(s => s.setName("status").setDescription("Show maintenance status"));
+    return c;
+  })(),
+  (() => {
     const c = new SlashCommandBuilder().setName("botadmin").setDescription("Manage ASTRO bot admins");
     c.addSubcommand(s => s.setName("add").setDescription("Add a bot admin")
       .addUserOption(o => o.setName("user").setDescription("Discord user").setRequired(true)));
