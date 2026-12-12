@@ -18,7 +18,7 @@ function assertSafeRelativePath(input) {
   }
   const first = parts[0];
   if (!(ALLOWED_DIRS.has(first) || (parts.length === 1 && ALLOWED_ROOT_FILES.has(first)))) {
-    throw new Error("الوصول مسموح فقط إلى src وplugins وdata وملفات README.md وpackage.json.");
+    throw new Error("الوصول مسموح فقط إلى src وplugins وdata وtest وملفات README.md وpackage.json وconfig.example.js.");
   }
   return parts.join(path.sep);
 }
