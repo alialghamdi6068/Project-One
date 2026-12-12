@@ -54,7 +54,8 @@ test("parses message deletion count and rejects unsafe or ambiguous requests", (
     action: "purge", count: 25
   });
   assert.equal(parseModerationRequest("احذف الرسائل كلها", []), null);
-  assert.equal(parseModerationRequest("احظر <@12345678901234567>", []), null);
+  assert.equal(parseModerationRequest("لا تحذف 25 رسالة", []), null);
+  assert.deepEqual(parseModerationRequest("احظر <@12345678901234567>", []), { action: "ban", targetId: "12345678901234567" });
   assert.equal(parseModerationRequest("تايم اوت <@12345678901234567>", []), null);
   assert.equal(parseModerationRequest("احذف 200 رسالة", []), null);
 });
