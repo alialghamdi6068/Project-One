@@ -233,7 +233,7 @@ function watchProjectFiles() {
     try {
       const watcher = fs.watch(absolute, { recursive: true }, (eventType, filename) => {
         if (!filename) return;
-        const relative = path.relative(process.cwd(), path.join(absolute, String(filename))).replace(/\\\\/g, "/");
+        const relative = path.relative(process.cwd(), path.join(absolute, String(filename))).replace(/\\/g, "/");
         if (!relative || relative.startsWith("data/") || relative.includes("node_modules")) return;
         pending.add(relative + " (" + eventType + ")");
         if (timer) clearTimeout(timer);
@@ -242,7 +242,7 @@ function watchProjectFiles() {
           pending.clear();
           timer = null;
           void reportOwnerChange("ASTRO project files changed",
-            changed.slice(0, 30).join("\\n") + (changed.length > 30 ? "\\n…and " + (changed.length - 30) + " more." : ""));
+            changed.slice(0, 30).join("\n") + (changed.length > 30 ? "\n…and " + (changed.length - 30) + " more." : ""));
         }, 2500);
       });
       watcher.on("error", error => reportOwnerError("Project file watcher", error));
