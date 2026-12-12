@@ -570,6 +570,8 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === "servers") return await onServers(interaction);
     if (interaction.commandName === "botmanager") return await onBotManager(interaction);
     if (interaction.commandName === "botadmin") return await onBotAdmin(interaction);
+    if (interaction.commandName === "train") return await onTrain(interaction);
+    if (interaction.commandName === "maintenance") return await onMaintenance(interaction);
     if (await pluginRegistry.dispatchCommand(interaction)) return;
   } catch (error) {
     reportOwnerError("Slash command failed", error);
