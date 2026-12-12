@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import config from "../config.js";
 import { readJson, saveJson, withKeyLock } from "./storage.js";
-import { parseBanRequest, isModerationConfirmation, isModerationCancellation } from "./moderation.js";
+import { parseModerationRequest, isModerationConfirmation, isModerationCancellation } from "./moderation.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -118,7 +118,7 @@ function embed(title, description, color = 0x8B5CF6) {
     .setFooter({ text: "ASTRO • AI Assistant" }).setTimestamp();
 }
 const aiRateLimits = new Map();
-const pendingBans = new Map();
+const pendingModeration = new Map();
 
 function allowAiRequest(userId) {
   const now = Date.now();
@@ -384,81 +384,146 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 });
 
-async function handleConversationalBan(message) {
+async function handleConversationalModeration(message) {
   if (!message.guild || !message.member) return false;
   const key = message.guildId + ":" + message.author.id;
-  const pending = pendingBans.get(key);
+  const pending = pendingModeration.get(key);
+
   if (pending && pending.channelId === message.channelId) {
-    if (Date.now() > pending.expiresAt) pendingBans.delete(key);
+    if (Date.now() > pending.expiresAt) pendingModeration.delete(key);
     else if (isModerationCancellation(message.content)) {
-      pendingBans.delete(key);
-      await message.reply({ content: "تم إلغاء طلب الحظر.", allowedMentions: { repliedUser: false } });
+      pendingModeration.delete(key);
+      await message.reply({ content: "تم إلغاء الطلب.", allowedMentions: { repliedUser: false } });
       return true;
     } else if (isModerationConfirmation(message.content)) {
-      pendingBans.delete(key);
+      pendingModeration.delete(key);
       const requester = await message.guild.members.fetch(message.author.id).catch(() => null);
-      const target = await message.guild.members.fetch(pending.targetId).catch(() => null);
       const botMember = message.guild.members.me;
-      const permission = PermissionsBitField.Flags.BanMembers;
+      const permissionByAction = {
+        ban: PermissionsBitField.Flags.BanMembers,
+        kick: PermissionsBitField.Flags.KickMembers,
+        timeout: PermissionsBitField.Flags.ModerateMembers,
+        purge: PermissionsBitField.Flags.ManageMessages
+      };
+      const permission = permissionByAction[pending.action];
       if (!requester?.permissions.has(permission)) {
-        await message.reply({ content: "ما عندك صلاحية Ban Members، ما نفذت الطلب.", allowedMentions: { repliedUser: false } });
+        await message.reply({ content: "ما عندك الصلاحية المطلوبة، ما نفذت الطلب.", allowedMentions: { repliedUser: false } });
         return true;
       }
       if (!botMember?.permissions.has(permission)) {
-        await message.reply({ content: "أنا ما عندي صلاحية Ban Members في السيرفر ذا.", allowedMentions: { repliedUser: false } });
+        await message.reply({ content: "أنا ما عندي الصلاحية المطلوبة في السيرفر ذا.", allowedMentions: { repliedUser: false } });
         return true;
       }
-      if (!target) {
-        await message.reply({ content: "العضو ما عاد موجود بالسيرفر.", allowedMentions: { repliedUser: false } });
-        return true;
-      }
-      if ([message.guild.ownerId, message.author.id, client.user.id].includes(target.id)) {
-        await message.reply({ content: "ما أقدر أحظر مالك السيرفر أو الشخص اللي طلب الحظر أو نفسي.", allowedMentions: { repliedUser: false } });
-        return true;
-      }
-      if (requester.roles.highest.comparePositionTo(target.roles.highest) <= 0 || botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0) {
-        await message.reply({ content: "ترتيب رتبك أو ترتيب رتبتي ما يسمح بحظر العضو ذا.", allowedMentions: { repliedUser: false } });
-        return true;
-      }
+
       try {
-        await message.guild.members.ban(target.id, { reason: ("Requested by " + message.author.tag + " via ASTRO").slice(0, 512) });
-        await message.reply({ content: "تم حظر " + target.user.tag + " بنجاح.", allowedMentions: { repliedUser: false } });
-        void notifyOwner("Conversational ban executed", "Server: " + message.guild.name + " (" + message.guildId + ")\nRequested by: " + message.author.tag + " (" + message.author.id + ")\nBanned: " + target.user.tag + " (" + target.id + ")");
+        let resultText = "";
+        let auditTarget = pending.action === "purge" ? "Messages: " + pending.count : "";
+        if (pending.action === "purge") {
+          if (!message.channel.isTextBased() || typeof message.channel.bulkDelete !== "function") {
+            await message.reply({ content: "ما أقدر أحذف رسائل من الروم ذا.", allowedMentions: { repliedUser: false } });
+            return true;
+          }
+          const deleted = await message.channel.bulkDelete(pending.count, true);
+          resultText = "حذفت " + deleted.size + " رسالة (الرسائل الأقدم من 14 يوم ما تنحذف بالحذف الجماعي).";
+        } else {
+          const target = await message.guild.members.fetch(pending.targetId).catch(() => null);
+          if (!target) {
+            await message.reply({ content: "ما لقيت العضو ذا داخل السيرفر.", allowedMentions: { repliedUser: false } });
+            return true;
+          }
+          if ([message.guild.ownerId, message.author.id, client.user.id].includes(target.id)) {
+            await message.reply({ content: "ما أقدر أنفذ الإجراء على مالك السيرفر أو عليك أو على نفسي.", allowedMentions: { repliedUser: false } });
+            return true;
+          }
+          if (requester.roles.highest.comparePositionTo(target.roles.highest) <= 0 ||
+              botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0) {
+            await message.reply({ content: "ترتيب رتبك أو ترتيب رتبتي ما يسمح بتنفيذ الإجراء على العضو ذا.", allowedMentions: { repliedUser: false } });
+            return true;
+          }
+          const reason = ("Requested by " + message.author.tag + " via ASTRO").slice(0, 512);
+          if (pending.action === "ban") {
+            await message.guild.members.ban(target.id, { reason });
+            resultText = "تم حظر " + target.user.tag + " بنجاح.";
+          } else if (pending.action === "kick") {
+            await target.kick(reason);
+            resultText = "تم طرد " + target.user.tag + " بنجاح.";
+          } else if (pending.action === "timeout") {
+            await target.timeout(pending.durationMs, reason);
+            resultText = "تم إعطاء " + target.user.tag + " تايم أوت لمدة " + Math.round(pending.durationMs / 60000) + " دقيقة.";
+          }
+          auditTarget = target.user.tag + " (" + target.id + ")";
+        }
+        await message.reply({ content: resultText, allowedMentions: { repliedUser: false } });
+        void notifyOwner("Conversational moderation executed",
+          "Action: " + pending.action + "\nServer: " + message.guild.name + " (" + message.guildId + ")\nRequested by: " +
+          message.author.tag + " (" + message.author.id + ")\nTarget: " + auditTarget);
       } catch (error) {
-        console.error("Conversational ban failed:", error);
-        await message.reply({ content: "ما قدرت أنفذ الحظر. تأكد من صلاحياتي وترتيب الرتب.", allowedMentions: { repliedUser: false } });
+        console.error("Conversational moderation failed:", error);
+        await message.reply({ content: "ما قدرت أنفذ الطلب. تأكد من صلاحياتي وترتيب الرتب وجرّب مرة ثانية.", allowedMentions: { repliedUser: false } });
       }
       return true;
     }
   }
-  const request = parseBanRequest(message.content, [client.user.id]);
+
+  const request = parseModerationRequest(message.content, [client.user.id]);
   if (!request) return false;
-  const permission = PermissionsBitField.Flags.BanMembers;
+  const permissionByAction = {
+    ban: PermissionsBitField.Flags.BanMembers,
+    kick: PermissionsBitField.Flags.KickMembers,
+    timeout: PermissionsBitField.Flags.ModerateMembers,
+    purge: PermissionsBitField.Flags.ManageMessages
+  };
+  const permission = permissionByAction[request.action];
   const requester = await message.guild.members.fetch(message.author.id).catch(() => null);
   const botMember = message.guild.members.me;
   if (!requester?.permissions.has(permission)) {
-    await message.reply({ content: "ما عندك صلاحية Ban Members، ما أقدر أنفذ طلبك.", allowedMentions: { repliedUser: false } });
+    await message.reply({ content: "ما عندك صلاحية " + request.action.toUpperCase() + " المطلوبة، ما أقدر أنفذ طلبك.", allowedMentions: { repliedUser: false } });
     return true;
   }
   if (!botMember?.permissions.has(permission)) {
-    await message.reply({ content: "أنا ما عندي صلاحية Ban Members في السيرفر ذا.", allowedMentions: { repliedUser: false } });
+    await message.reply({ content: "أنا ما عندي الصلاحية المطلوبة في السيرفر ذا.", allowedMentions: { repliedUser: false } });
     return true;
   }
-  if ([message.guild.ownerId, message.author.id, client.user.id].includes(request.targetId)) {
-    await message.reply({ content: "ما أقدر أحظر مالك السيرفر أو الشخص اللي طلب الحظر أو نفسي.", allowedMentions: { repliedUser: false } });
-    return true;
+
+  if (request.action !== "purge") {
+    if ([message.guild.ownerId, message.author.id, client.user.id].includes(request.targetId)) {
+      await message.reply({ content: "ما أقدر أنفذ الإجراء على مالك السيرفر أو عليك أو على نفسي.", allowedMentions: { repliedUser: false } });
+      return true;
+    }
+    const target = await message.guild.members.fetch(request.targetId).catch(() => null);
+    if (!target) {
+      await message.reply({ content: "ما لقيت العضو ذا داخل السيرفر.", allowedMentions: { repliedUser: false } });
+      return true;
+    }
+    if (requester.roles.highest.comparePositionTo(target.roles.highest) <= 0 ||
+        botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0) {
+      await message.reply({ content: "ترتيب رتبك أو ترتيب رتبتي ما يسمح بتنفيذ الإجراء على العضو ذا.", allowedMentions: { repliedUser: false } });
+      return true;
+    }
   }
-  const target = await message.guild.members.fetch(request.targetId).catch(() => null);
-  if (!target) {
-    await message.reply({ content: "ما لقيت العضو ذا داخل السيرفر.", allowedMentions: { repliedUser: false } });
-    return true;
-  }
-  if (requester.roles.highest.comparePositionTo(target.roles.highest) <= 0 || botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0) {
-    await message.reply({ content: "ترتيب رتبك أو ترتيب رتبتي ما يسمح بحظر العضو ذا.", allowedMentions: { repliedUser: false } });
-    return true;
-  }
-  pendingBans.set(key, { targetId: target.id, channelId: message.channelId, expiresAt: Date.now() + 60000 });
-  await message.reply({ content: "تبيني أحظر " + target.user.tag + "؟ اكتب «أكد» خلال 60 ثانية، أو «إلغاء» للتراجع.", allowedMentions: { repliedUser: false } });
+
+  pendingModeration.set(key, {
+    ...request,
+    channelId: message.channelId,
+    expiresAt: Date.now() + 60000
+  });
+  const descriptions = {
+    ban: "حظر",
+    kick: "طرد",
+    timeout: "إعطاء تايم أوت",
+    purge: "حذف " + request.count + " رسالة من هذا الروم"
+  };
+  const targetText = request.action === "purge"
+    ? ""
+    : " العضو <@" + request.targetId + ">";
+  const extra = request.action === "timeout"
+    ? " لمدة " + Math.round(request.durationMs / 60000) + " دقيقة"
+    : "";
+  await message.reply({
+    content: "تأكيد: تبي " + descriptions[request.action] + targetText + extra +
+      "؟ اكتب «أكد» خلال 60 ثانية، أو «إلغاء» للتراجع.",
+    allowedMentions: { users: [], repliedUser: false }
+  });
   return true;
 }
 
@@ -540,10 +605,10 @@ client.on(Events.MessageCreate, async message => {
     const inAiChannel = Boolean(selectedChannel && message.channelId === selectedChannel);
     const mentioned = message.mentions.has(client.user);
     const ownerDirectMessage = !message.guildId && owner(message.author.id);
-    const hasPendingModeration = pendingBans.has(message.guildId + ":" + message.author.id) && pendingBans.get(message.guildId + ":" + message.author.id)?.channelId === message.channelId;
+    const hasPendingModeration = pendingModeration.has(message.guildId + ":" + message.author.id) && pendingModeration.get(message.guildId + ":" + message.author.id)?.channelId === message.channelId;
     if (!inAiChannel && !mentioned && !ownerDirectMessage && !hasPendingModeration) return;
 
-    if (message.guildId && await handleConversationalBan(message)) return;
+    if (message.guildId && await handleConversationalModeration(message)) return;
 
     if (!allowAiRequest(message.author.id)) {
       await message.reply({
