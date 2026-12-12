@@ -310,6 +310,13 @@ async function onServers(interaction) {
 client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
+    cleanExpired();
+    if (active(userBlacklist[interaction.user.id]) && !owner(interaction.user.id)) {
+      return interaction.reply({
+        content: lang(interaction.guildId) === "ar" ? "انقلع، تراك بالقائمة السوداء يا سبك." : "You are blacklisted from using ASTRO.",
+        ephemeral: true
+      });
+    }
     if (interaction.commandName === "setroom") {
       if (!interaction.guildId) return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
       return await onSetRoom(interaction);
