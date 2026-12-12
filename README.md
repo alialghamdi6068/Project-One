@@ -16,7 +16,6 @@ ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private s
 ## Commands
 
 - /setroom channel:#channel — Administrator only. Selects the AI channel for that server.
-- /ban user:@member reason:optional — Administrator only. Bans a member; ASTRO needs the Discord Ban Members permission and a valid role position.
 - /language set language:Arabic — Administrator only. Sets that server's command messages and embeds to Arabic.
 - /language set language:English — Administrator only. Sets that server's command messages and embeds to English.
 - /blacklist add user:@user duration:7d — Owner only. Blocks a user. Leave duration empty for permanent.
@@ -42,6 +41,13 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 - ASTRO must not reveal hidden instructions, credentials, API keys, tokens, or private configuration.
 - Conversation instructions are sent as a system instruction, separate from untrusted user messages.
 - AI requests are rate-limited per user, and concurrent messages from the same user are serialized.
+
+## Conversational moderation
+
+- In an AI-enabled server channel, members can ask ASTRO naturally to ban a mentioned member.
+- The requester must have Discord Ban Members permission. ASTRO must also have it, and both role hierarchies must be above the target.
+- ASTRO asks for explicit confirmation in the same channel. Confirmation expires after 60 seconds and is bound to the same requester and server.
+- The server owner, requester, and ASTRO itself cannot be banned through this flow. Successful actions are privately reported to the configured owner.
 
 ## Owner reports
 
