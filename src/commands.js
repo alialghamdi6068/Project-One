@@ -9,9 +9,6 @@ const duration = subcommand => subcommand.addStringOption(option => option
 export const commandDefinitions = [
   new SlashCommandBuilder().setName("setroom").setDescription("Set ASTRO's AI channel")
     .addChannelOption(o => o.setName("channel").setDescription("AI text channel").setRequired(true)),
-  new SlashCommandBuilder().setName("ban").setDescription("Ban a member from this server")
-    .addUserOption(o => o.setName("user").setDescription("Member to ban").setRequired(true))
-    .addStringOption(o => o.setName("reason").setDescription("Reason for the ban").setRequired(false).setMaxLength(512)),
   new SlashCommandBuilder().setName("language").setDescription("Set this server's command language")
     .addSubcommand(s => s.setName("set").setDescription("Choose Arabic or English")
       .addStringOption(o => o.setName("language").setDescription("Command interface language").setRequired(true)
