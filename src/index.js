@@ -40,6 +40,7 @@ const ai = new GoogleGenAI({ apiKey: config.gemini.apiKey });
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildModeration,
     GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
