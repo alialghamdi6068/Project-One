@@ -199,7 +199,6 @@ function allowAiRequest(userId) {
 }
 
 async function notifyOwner(title, description) {
-  if (config.behavior.ownerReports === false) return;
   try {
     const ownerUser = await client.users.fetch(ownerId);
     await ownerUser.send({
@@ -227,6 +226,15 @@ function reportOwnerError(context, error) {
 function watchProjectFiles() {
   const pending = new Set();
   let timer = null;
+  for (const filename of ["package.json", "config.js", "config.example.js", "config.local.js"]) {
+    const absoluteFile = path.resolve(filename);
+    let previousMtime = fs.existsSync(absoluteFile) ? fs.statSync(absoluteFile).mtimeMs : 0;
+    fs.watchFile(absoluteFile, { interval: 2000 }, current => {
+      if (current.mtimeMs === previousMtime) return;
+      previousMtime = current.mtimeMs;
+      void reportOwnerChange("ASTRO project file changed", filename + " was modified. File contents are not included in this notification.");
+    });
+  }
   for (const directory of ["src", "plugins"]) {
     const absolute = path.resolve(directory);
     if (!fs.existsSync(absolute)) continue;
