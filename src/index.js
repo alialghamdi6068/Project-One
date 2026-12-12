@@ -334,6 +334,7 @@ async function onUserBlacklist(interaction) {
     if (!duration) return interaction.reply({ content: tr(interaction.guildId, "invalidDuration"), ephemeral: true });
     userBlacklist[user.id] = { expiresAt: duration.expiresAt, addedAt: Date.now() };
     saveJson(dataFiles.users, userBlacklist);
+    void reportOwnerChange("User added to blacklist", "User: " + user.tag + " (" + user.id + ")\nDuration: " + duration.label + "\nBy: " + interaction.user.tag + " (" + interaction.user.id + ")");
     const title = lang(interaction.guildId) === "ar" ? "تم حظر المستخدم" : "User Blacklisted";
     const description = lang(interaction.guildId) === "ar" ? "المستخدم ما عاد يقدر يستخدم ASTRO." : "This user can no longer use ASTRO.";
     return interaction.reply({
@@ -351,6 +352,7 @@ async function onUserBlacklist(interaction) {
     if (!userBlacklist[user.id]) return interaction.reply({ content: tr(interaction.guildId, "userMissing"), ephemeral: true });
     delete userBlacklist[user.id];
     saveJson(dataFiles.users, userBlacklist);
+    void reportOwnerChange("User removed from blacklist", "User: " + user.tag + " (" + user.id + ")\nBy: " + interaction.user.tag + " (" + interaction.user.id + ")");
     return interaction.reply({ content: tr(interaction.guildId, "userRemoved"), ephemeral: true });
   }
 
@@ -378,6 +380,7 @@ async function onServerBlacklist(interaction) {
 
     serverBlacklist[serverId] = { expiresAt: duration.expiresAt, addedAt: Date.now() };
     saveJson(dataFiles.servers, serverBlacklist);
+    void reportOwnerChange("Server added to blacklist", "Server ID: " + serverId + "\nDuration: " + duration.label + "\nBy: " + interaction.user.tag + " (" + interaction.user.id + ")");
 
     const guild = client.guilds.cache.get(serverId);
     let left = false;
@@ -402,6 +405,7 @@ async function onServerBlacklist(interaction) {
     if (!serverBlacklist[serverId]) return interaction.reply({ content: tr(interaction.guildId, "serverMissing"), ephemeral: true });
     delete serverBlacklist[serverId];
     saveJson(dataFiles.servers, serverBlacklist);
+    void reportOwnerChange("Server removed from blacklist", "Server ID: " + serverId + "\nBy: " + interaction.user.tag + " (" + interaction.user.id + ")");
     return interaction.reply({ content: tr(interaction.guildId, "serverRemoved"), ephemeral: true });
   }
 
