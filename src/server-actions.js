@@ -5,8 +5,10 @@ const mention = /<@!?(\d{17,20})>/;
 const roleMention = /<@&(\d{17,20})>/;
 const channelMention = /<#(\d{17,20})>/;
 
-function targetId(text, pattern = mention) {
-  return text.match(pattern)?.[1] ?? null;
+function targetId(text, pattern = mention, ignoredIds = []) {
+  const flags = pattern.flags.includes("g") ? pattern.flags : pattern.flags + "g";
+  return [...text.matchAll(new RegExp(pattern.source, flags))]
+    .map(match => match[1]).find(id => !ignoredIds.includes(id)) ?? null;
 }
 
 function cleanName(value, max = 90) {
@@ -14,7 +16,7 @@ function cleanName(value, max = 90) {
     .replace(/[^\p{L}\p{N}_-]/gu, "-").replace(/-+/g, "-").slice(0, max);
 }
 
-export function parseServerAction(content, currentChannelId) {
+export function parseServerAction(content, currentChannelId, ignoredUserIds = []) {
   const text = String(content ?? "").trim();
   if (!text || /^(?:لا|لا تسوي|لا تنفذ|don't|do not)\b/iu.test(text)) return null;
 
@@ -26,7 +28,7 @@ export function parseServerAction(content, currentChannelId) {
   }
 
   if (/(?:تايم\s*اوت|timeout|mute)/iu.test(text)) {
-    const userId = targetId(text);
+    const userId = targetId(text, mention, ignoredUserIds);
     const duration = text.match(/(\d{1,5})\s*(m|min|minutes?|دقيقة|دقايق|h|hours?|ساعة|ساعات|d|days?|يوم|ايام)/iu);
     if (!userId || !duration) return null;
     const unit = duration[2].toLowerCase();
@@ -74,7 +76,7 @@ export function parseServerAction(content, currentChannelId) {
     return name ? { action: "roleCreate", name } : null;
   }
   if (/(?:احذف|امسح|delete)\s+(?:الرتبة|رتبة|الرول|رول|role)/iu.test(text)) {
-    const id = targetId(text, roleMention);
+    const id = targetId(text, roleMention, ignoredUserIds);
     return id ? { action: "roleDelete", roleId: id } : null;
   }
   if (/(?:عط|اعط|أعط|ضيف|اضف|أضف|شيل|احذف|remove|add)\s+.*(?:رتبة|رول|role)/iu.test(text)) {
