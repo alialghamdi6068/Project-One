@@ -1,4 +1,4 @@
-const SAFE_PATH = /(?:src|plugins|data)\/[a-zA-Z0-9_./-]{1,180}|(?:README\.md|package\.json)/;
+const SAFE_PATH = /^(?:(?:src|plugins|data|test)\/[a-zA-Z0-9_./-]{1,180}|(?:README\.md|package\.json|config\.example\.js))$/;
 
 export function parseOwnerFileRequest(content) {
   const text = String(content ?? "").trim();
