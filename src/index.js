@@ -604,9 +604,13 @@ client.on(Events.MessageCreate, async message => {
     const selectedChannel = message.guildId ? guildSettings[message.guildId]?.aiChannelId : null;
     const inAiChannel = Boolean(selectedChannel && message.channelId === selectedChannel);
     const mentioned = message.mentions.has(client.user);
+    const repliedMessage = message.reference?.messageId
+      ? await message.channel.messages.fetch(message.reference.messageId).catch(() => null)
+      : null;
+    const repliedToBot = Boolean(repliedMessage?.author?.id === client.user.id);
     const ownerDirectMessage = !message.guildId && owner(message.author.id);
     const hasPendingModeration = pendingModeration.has(message.guildId + ":" + message.author.id) && pendingModeration.get(message.guildId + ":" + message.author.id)?.channelId === message.channelId;
-    if (!inAiChannel && !mentioned && !ownerDirectMessage && !hasPendingModeration) return;
+    if (!inAiChannel && !mentioned && !repliedToBot && !ownerDirectMessage && !hasPendingModeration) return;
 
     if (message.guildId && await handleConversationalModeration(message)) return;
 
