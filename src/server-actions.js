@@ -73,8 +73,8 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
     const name = cleanName(text.split(/(?:إلى|الى|لـ|to)\s*/iu).at(-1));
     return id && name ? { action: "channelRename", channelId: id, name } : null;
   }
-  if (/(?:اقفل|قفل|افتح|فك\s+القفل|lock|unlock)\s+(?:(?:الروم|القناة|روم|قناة|channel)\s*)?/iu.test(text)) {
-    const unlocking = /(?:افتح|فك\s+القفل|unlock)/iu.test(text);
+  if (/(?:^|\s)(?:اقفل|قفل|افتح|فك\s+القفل|unlock|lock)(?=\s|$)/iu.test(text)) {
+    const unlocking = /(?:^|\s)(?:افتح|فك\s+القفل|unlock)(?=\s|$)/iu.test(text);
     const locked = !unlocking;
     const id = targetId(text, channelMention) ?? currentChannelId;
     return id ? { action: locked ? "channelLock" : "channelUnlock", channelId: id } : null;
