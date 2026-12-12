@@ -45,7 +45,7 @@ export function parseServerAction(content, currentChannelId) {
   }
 
   if (/(?:انشئ|أنشئ|سو|سوي|create)\s+(?:روم|قناة|channel)/iu.test(text)) {
-    const name = cleanName(text.replace(/^.*?(?:روم|قناة|channel)\s*/iu, "").split(/\s+(?:نوعه|type)\s+/iu)[0]);
+    const name = cleanName(text.replace(/^.*?(?:روم|قناة|channel)\s*/iu, "").replace(/^(?:اسمه|اسمها|باسم)\s*/iu, "").split(/\s+(?:نوعه|type)\s+/iu)[0]);
     if (!name) return null;
     return { action: "channelCreate", name, channelType: /(?:صوتي|فويس|voice)/iu.test(text) ? "voice" : "text" };
   }
