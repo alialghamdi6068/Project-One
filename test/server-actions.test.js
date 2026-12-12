@@ -70,3 +70,9 @@ test("channel locking requires ManageRoles permission", () => {
   assert.equal(permissionForAction("channelLock"), PermissionsBitField.Flags.ManageRoles);
   assert.equal(permissionForAction("channelUnlock"), PermissionsBitField.Flags.ManageRoles);
 });
+
+test("distinguishes lock and unlock phrases", () => {
+  assert.deepEqual(parseServerAction("فك القفل", "12345678901234567"), { action: "channelUnlock", channelId: "12345678901234567" });
+  assert.deepEqual(parseServerAction("unlock", "12345678901234567"), { action: "channelUnlock", channelId: "12345678901234567" });
+  assert.deepEqual(parseServerAction("اقفل الروم", "12345678901234567"), { action: "channelLock", channelId: "12345678901234567" });
+});
