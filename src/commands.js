@@ -1,8 +1,10 @@
 import { SlashCommandBuilder } from "discord.js";
 
-const duration = option => option.setName("duration")
+const duration = subcommand => subcommand.addStringOption(option => option
+  .setName("duration")
   .setDescription("10m, 2h, 7d. Leave empty for permanent.")
-  .setRequired(false).setMaxLength(16);
+  .setRequired(false)
+  .setMaxLength(16));
 
 export const commandDefinitions = [
   new SlashCommandBuilder().setName("setroom").setDescription("Set ASTRO's AI channel")
