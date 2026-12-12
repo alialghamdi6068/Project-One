@@ -7,7 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 import config from "../config.js";
 import { readJson, saveJson, withKeyLock } from "./storage.js";
-import { parseModerationRequest, isModerationConfirmation, isModerationCancellation } from "./moderation.js";
+import { isModerationConfirmation, isModerationCancellation } from "./moderation.js";
+import { parseServerAction, permissionForAction, hasStrictlyHigherRole } from "./server-actions.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -385,144 +386,166 @@ client.on(Events.InteractionCreate, async interaction => {
 });
 
 async function handleConversationalModeration(message) {
-  if (!message.guild || !message.member) return false;
+  if (!message.guild || !message.member || message.author.bot) return false;
   const key = message.guildId + ":" + message.author.id;
   const pending = pendingModeration.get(key);
 
+  async function reject(text) {
+    await message.reply({ content: text, allowedMentions: { repliedUser: false, parse: [] } });
+    return true;
+  }
+
+  async function resolveAndValidate(action, requester, botMember) {
+    const permission = permissionForAction(action.action);
+    if (!permission || !requester?.permissions.has(permission)) {
+      return { error: "ما عندك صلاحية Discord المطلوبة لهالإجراء." };
+    }
+    if (!botMember?.permissions.has(permission)) {
+      return { error: "أنا ما عندي صلاحية Discord المطلوبة في السيرفر ذا." };
+    }
+    let target = null;
+    let role = null;
+    if (action.targetId) {
+      target = await message.guild.members.fetch(action.targetId).catch(() => null);
+      if (!target) return { error: "ما لقيت العضو ذا داخل السيرفر." };
+      if ([message.guild.ownerId, message.author.id, client.user.id].includes(target.id)) {
+        return { error: "ما أقدر أنفذ الإجراء على مالك السيرفر أو عليك أو على نفسي." };
+      }
+      if (!hasStrictlyHigherRole(requester, target) || !hasStrictlyHigherRole(botMember, target)) {
+        return { error: "ترتيب رتبتك ورتبتي لازم يكون أعلى من رتبة العضو المستهدف." };
+      }
+    }
+    if (action.roleId) {
+      role = await message.guild.roles.fetch(action.roleId).catch(() => null);
+      if (!role || role.managed || role.id === message.guild.id) return { error: "الرتبة غير موجودة أو ما أقدر أعدلها." };
+      if (requester.roles.highest.comparePositionTo(role) <= 0 || botMember.roles.highest.comparePositionTo(role) <= 0) {
+        return { error: "لازم رتبتك ورتبتي تكون أعلى من الرتبة المطلوب تعديلها." };
+      }
+    }
+    if (action.channelId) {
+      const channel = await message.guild.channels.fetch(action.channelId).catch(() => null);
+      if (!channel || channel.guildId !== message.guildId) return { error: "ما لقيت الروم المطلوب في هالسيرفر." };
+      action.resolvedChannel = channel;
+    }
+    return { target, role };
+  }
+
+  async function execute(action, target, role) {
+    const reason = ("Requested by " + message.author.tag + " via ASTRO").slice(0, 512);
+    switch (action.action) {
+      case "ban":
+        await message.guild.members.ban(target.id, { reason });
+        return "أبشر بي، تم حظر " + target.user.tag + ".";
+      case "kick":
+        await target.kick(reason);
+        return "أبشر بي، تم طرد " + target.user.tag + ".";
+      case "timeout":
+        await target.timeout(action.durationMs, reason);
+        return "أبشر بي، تم إعطاء " + target.user.tag + " تايم أوت.";
+      case "purge": {
+        if (!message.channel.isTextBased() || typeof message.channel.bulkDelete !== "function") throw new Error("هذا الروم ما يدعم حذف الرسائل.");
+        const deleted = await message.channel.bulkDelete(action.count, true);
+        return "أبشر بي، حذفت " + deleted.size + " رسالة. الرسائل الأقدم من 14 يوم ما تنحذف بالحذف الجماعي.";
+      }
+      case "channelCreate": {
+        const type = action.channelType === "voice" ? ChannelType.GuildVoice : ChannelType.GuildText;
+        const channel = await message.guild.channels.create({ name: action.name, type, reason });
+        return "أبشر بي، أنشأت الروم " + channel.toString() + ".";
+      }
+      case "channelDelete":
+        await action.resolvedChannel.delete(reason);
+        return "أبشر بي، حذفت الروم.";
+      case "channelRename":
+        await action.resolvedChannel.setName(action.name, reason);
+        return "أبشر بي، غيرت اسم الروم إلى " + action.name + ".";
+      case "channelLock":
+        await action.resolvedChannel.permissionOverwrites.edit(message.guild.roles.everyone, { SendMessages: false }, { reason });
+        return "أبشر بي، قفلت الروم.";
+      case "channelUnlock":
+        await action.resolvedChannel.permissionOverwrites.edit(message.guild.roles.everyone, { SendMessages: null }, { reason });
+        return "أبشر بي، فتحت الروم.";
+      case "slowmode":
+        await action.resolvedChannel.setRateLimitPerUser(action.seconds, reason);
+        return "أبشر بي، ضبطت التباطؤ على " + action.seconds + " ثانية.";
+      case "roleCreate": {
+        const created = await message.guild.roles.create({ name: action.name, reason });
+        return "أبشر بي، أنشأت رتبة " + created.name + ".";
+      }
+      case "roleDelete":
+        await role.delete(reason);
+        return "أبشر بي، حذفت الرتبة " + role.name + ".";
+      case "roleAdd":
+        await target.roles.add(role, reason);
+        return "أبشر بي، عطيت " + target.user.tag + " رتبة " + role.name + ".";
+      case "roleRemove":
+        await target.roles.remove(role, reason);
+        return "أبشر بي، شلت رتبة " + role.name + " من " + target.user.tag + ".";
+      case "nickname":
+        await target.setNickname(action.name, reason);
+        return "أبشر بي، غيرت لقب " + target.user.tag + ".";
+      default:
+        throw new Error("Unsupported server action.");
+    }
+  }
+
   if (pending && pending.channelId === message.channelId) {
-    if (Date.now() > pending.expiresAt) pendingModeration.delete(key);
-    else if (isModerationCancellation(message.content)) {
+    if (Date.now() > pending.expiresAt) {
       pendingModeration.delete(key);
-      await message.reply({ content: "تم إلغاء الطلب.", allowedMentions: { repliedUser: false } });
-      return true;
-    } else if (isModerationConfirmation(message.content)) {
+      return reject("انتهت مهلة التأكيد، اطلبها من جديد.");
+    }
+    if (isModerationCancellation(message.content)) {
+      pendingModeration.delete(key);
+      return reject("تم إلغاء الطلب.");
+    }
+    if (isModerationConfirmation(message.content)) {
       pendingModeration.delete(key);
       const requester = await message.guild.members.fetch(message.author.id).catch(() => null);
       const botMember = message.guild.members.me;
-      const permissionByAction = {
-        ban: PermissionsBitField.Flags.BanMembers,
-        kick: PermissionsBitField.Flags.KickMembers,
-        timeout: PermissionsBitField.Flags.ModerateMembers,
-        purge: PermissionsBitField.Flags.ManageMessages
-      };
-      const permission = permissionByAction[pending.action];
-      if (!requester?.permissions.has(permission)) {
-        await message.reply({ content: "ما عندك الصلاحية المطلوبة، ما نفذت الطلب.", allowedMentions: { repliedUser: false } });
-        return true;
-      }
-      if (!botMember?.permissions.has(permission)) {
-        await message.reply({ content: "أنا ما عندي الصلاحية المطلوبة في السيرفر ذا.", allowedMentions: { repliedUser: false } });
-        return true;
-      }
-
+      const validated = await resolveAndValidate(pending, requester, botMember);
+      if (validated.error) return reject(validated.error);
       try {
-        let resultText = "";
-        let auditTarget = pending.action === "purge" ? "Messages: " + pending.count : "";
-        if (pending.action === "purge") {
-          if (!message.channel.isTextBased() || typeof message.channel.bulkDelete !== "function") {
-            await message.reply({ content: "ما أقدر أحذف رسائل من الروم ذا.", allowedMentions: { repliedUser: false } });
-            return true;
-          }
-          const deleted = await message.channel.bulkDelete(pending.count, true);
-          resultText = "حذفت " + deleted.size + " رسالة (الرسائل الأقدم من 14 يوم ما تنحذف بالحذف الجماعي).";
-        } else {
-          const target = await message.guild.members.fetch(pending.targetId).catch(() => null);
-          if (!target) {
-            await message.reply({ content: "ما لقيت العضو ذا داخل السيرفر.", allowedMentions: { repliedUser: false } });
-            return true;
-          }
-          if ([message.guild.ownerId, message.author.id, client.user.id].includes(target.id)) {
-            await message.reply({ content: "ما أقدر أنفذ الإجراء على مالك السيرفر أو عليك أو على نفسي.", allowedMentions: { repliedUser: false } });
-            return true;
-          }
-          if (requester.roles.highest.comparePositionTo(target.roles.highest) <= 0 ||
-              botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0) {
-            await message.reply({ content: "ترتيب رتبك أو ترتيب رتبتي ما يسمح بتنفيذ الإجراء على العضو ذا.", allowedMentions: { repliedUser: false } });
-            return true;
-          }
-          const reason = ("Requested by " + message.author.tag + " via ASTRO").slice(0, 512);
-          if (pending.action === "ban") {
-            await message.guild.members.ban(target.id, { reason });
-            resultText = "تم حظر " + target.user.tag + " بنجاح.";
-          } else if (pending.action === "kick") {
-            await target.kick(reason);
-            resultText = "تم طرد " + target.user.tag + " بنجاح.";
-          } else if (pending.action === "timeout") {
-            await target.timeout(pending.durationMs, reason);
-            resultText = "تم إعطاء " + target.user.tag + " تايم أوت لمدة " + Math.round(pending.durationMs / 60000) + " دقيقة.";
-          }
-          auditTarget = target.user.tag + " (" + target.id + ")";
-        }
-        await message.reply({ content: resultText, allowedMentions: { repliedUser: false } });
-        void notifyOwner("Conversational moderation executed",
-          "Action: " + pending.action + "\nServer: " + message.guild.name + " (" + message.guildId + ")\nRequested by: " +
-          message.author.tag + " (" + message.author.id + ")\nTarget: " + auditTarget);
+        const result = await execute(pending, validated.target, validated.role);
+        await message.reply({ content: result, allowedMentions: { repliedUser: false, parse: [] } });
+        void notifyOwner("Server action executed",
+          "Action: " + pending.action + "\nServer: " + message.guild.name + " (" + message.guildId + ")\nRequester: " +
+          message.author.tag + " (" + message.author.id + ")");
       } catch (error) {
-        console.error("Conversational moderation failed:", error);
-        await message.reply({ content: "ما قدرت أنفذ الطلب. تأكد من صلاحياتي وترتيب الرتب وجرّب مرة ثانية.", allowedMentions: { repliedUser: false } });
+        console.error("Server action failed:", error);
+        return reject("ما قدرت أنفذ الطلب: " + String(error.message || "خطأ غير معروف").slice(0, 180));
       }
       return true;
     }
+    return false;
   }
 
-  const request = parseModerationRequest(message.content, [client.user.id]);
-  if (!request) return false;
-  const permissionByAction = {
-    ban: PermissionsBitField.Flags.BanMembers,
-    kick: PermissionsBitField.Flags.KickMembers,
-    timeout: PermissionsBitField.Flags.ModerateMembers,
-    purge: PermissionsBitField.Flags.ManageMessages
-  };
-  const permission = permissionByAction[request.action];
+  const action = parseServerAction(message.content, message.channelId);
+  if (!action) return false;
   const requester = await message.guild.members.fetch(message.author.id).catch(() => null);
   const botMember = message.guild.members.me;
-  if (!requester?.permissions.has(permission)) {
-    await message.reply({ content: "ما عندك صلاحية " + request.action.toUpperCase() + " المطلوبة، ما أقدر أنفذ طلبك.", allowedMentions: { repliedUser: false } });
-    return true;
-  }
-  if (!botMember?.permissions.has(permission)) {
-    await message.reply({ content: "أنا ما عندي الصلاحية المطلوبة في السيرفر ذا.", allowedMentions: { repliedUser: false } });
-    return true;
-  }
-
-  if (request.action !== "purge") {
-    if ([message.guild.ownerId, message.author.id, client.user.id].includes(request.targetId)) {
-      await message.reply({ content: "ما أقدر أنفذ الإجراء على مالك السيرفر أو عليك أو على نفسي.", allowedMentions: { repliedUser: false } });
-      return true;
-    }
-    const target = await message.guild.members.fetch(request.targetId).catch(() => null);
-    if (!target) {
-      await message.reply({ content: "ما لقيت العضو ذا داخل السيرفر.", allowedMentions: { repliedUser: false } });
-      return true;
-    }
-    if (requester.roles.highest.comparePositionTo(target.roles.highest) <= 0 ||
-        botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0) {
-      await message.reply({ content: "ترتيب رتبك أو ترتيب رتبتي ما يسمح بتنفيذ الإجراء على العضو ذا.", allowedMentions: { repliedUser: false } });
-      return true;
-    }
-  }
+  const validated = await resolveAndValidate(action, requester, botMember);
+  if (validated.error) return reject(validated.error);
 
   pendingModeration.set(key, {
-    ...request,
+    ...action,
     channelId: message.channelId,
     expiresAt: Date.now() + 60000
   });
-  const descriptions = {
-    ban: "حظر",
-    kick: "طرد",
-    timeout: "إعطاء تايم أوت",
-    purge: "حذف " + request.count + " رسالة من هذا الروم"
+  const actionNames = {
+    ban: "حظر العضو", kick: "طرد العضو", timeout: "إعطاء العضو تايم أوت",
+    purge: "حذف " + action.count + " رسالة",
+    channelCreate: "إنشاء روم باسم " + action.name,
+    channelDelete: "حذف الروم", channelRename: "تغيير اسم الروم إلى " + action.name,
+    channelLock: "قفل الروم", channelUnlock: "فتح الروم",
+    slowmode: "ضبط التباطؤ إلى " + action.seconds + " ثانية",
+    roleCreate: "إنشاء رتبة " + action.name, roleDelete: "حذف الرتبة",
+    roleAdd: "إعطاء العضو الرتبة", roleRemove: "إزالة الرتبة من العضو",
+    nickname: "تغيير لقب العضو"
   };
-  const targetText = request.action === "purge"
-    ? ""
-    : " العضو <@" + request.targetId + ">";
-  const extra = request.action === "timeout"
-    ? " لمدة " + Math.round(request.durationMs / 60000) + " دقيقة"
-    : "";
+  const targetText = action.targetId ? " <@" + action.targetId + ">" : "";
   await message.reply({
-    content: "تأكيد: تبي " + descriptions[request.action] + targetText + extra +
+    content: "تأكيد: تبي " + (actionNames[action.action] || "تنفيذ الإجراء") + targetText +
       "؟ اكتب «أكد» خلال 60 ثانية، أو «إلغاء» للتراجع.",
-    allowedMentions: { users: [], repliedUser: false }
+    allowedMentions: { users: [], repliedUser: false, parse: [] }
   });
   return true;
 }
