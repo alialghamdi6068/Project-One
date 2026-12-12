@@ -571,7 +571,7 @@ async function handleConversationalModeration(message) {
     return false;
   }
 
-  const action = parseServerAction(message.content, message.channelId);
+  const action = parseServerAction(message.content, message.channelId, [client.user.id]);
   if (!action) return false;
   const requester = await message.guild.members.fetch(message.author.id).catch(() => null);
   const botMember = message.guild.members.me;
