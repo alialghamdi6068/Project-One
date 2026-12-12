@@ -49,7 +49,7 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
   if (/(?:انشئ|أنشئ|سو|سوي|create)\s+(?:روم|قناة|channel)/iu.test(text)) {
     const name = cleanName(text.replace(/^.*?(?:روم|قناة|channel)\s*/iu, "").replace(/^(?:اسمه|اسمها|باسم)\s*/iu, "").split(/\s+(?:نوعه|type)\s+/iu)[0]);
     if (!name) return null;
-    return { action: "channelCreate", name, channelType: /(?:صوتي|فويس|voice)/iu.test(text) ? "voice" : "text" };
+    return { action: "channelCreate", name, channelType: /(?:كاتيجوري|category)/iu.test(text) ? "category" : /(?:صوتي|فويس|voice)/iu.test(text) ? "voice" : "text" };
   }
   if (/(?:احذف|امسح|delete)\s+(?:الروم|القناة|روم|قناة|channel)/iu.test(text)) {
     const id = targetId(text, channelMention) ?? currentChannelId;
@@ -97,7 +97,7 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
 
 export function permissionForAction(action) {
   const map = {
-    ban: FLAGS.BanMembers, kick: FLAGS.KickMembers, timeout: FLAGS.ModerateMembers,
+    ban: FLAGS.BanMembers, unban: FLAGS.BanMembers, kick: FLAGS.KickMembers, timeout: FLAGS.ModerateMembers, timeoutRemove: FLAGS.ModerateMembers,
     purge: FLAGS.ManageMessages, channelCreate: FLAGS.ManageChannels,
     channelDelete: FLAGS.ManageChannels, channelRename: FLAGS.ManageChannels,
     channelLock: FLAGS.ManageChannels, channelUnlock: FLAGS.ManageChannels,
