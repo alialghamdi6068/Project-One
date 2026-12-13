@@ -4,6 +4,7 @@ import {
 } from "discord.js";
 import { GoogleGenAI } from "@google/genai";
 import { generateWithFallback, isTemporaryAiError } from "./ai-resilience.js";
+import { createPresenceServer } from "./presence-api.js";
 import fs from "node:fs";
 import path from "node:path";
 import config from "../config.js";
@@ -1012,19 +1013,46 @@ client.on(Events.GuildCreate, async guild => {
 client.once(Events.ClientReady, async readyClient => {
   console.log("ASTRO is online as " + readyClient.user.tag);
   watchProjectFiles();
+  const activityTypes = {
+    Playing: ActivityType.Playing,
+    Watching: ActivityType.Watching,
+    Listening: ActivityType.Listening,
+    Competing: ActivityType.Competing
+  };
   if (config.presence.enabled) {
-    const types = {
-      Playing: ActivityType.Playing,
-      Watching: ActivityType.Watching,
-      Listening: ActivityType.Listening,
-      Competing: ActivityType.Competing
-    };
     readyClient.user.setPresence({
       status: config.presence.status ?? "online",
       activities: config.presence.text
-        ? [{ name: String(config.presence.text).slice(0, 128), type: types[config.presence.type] ?? ActivityType.Watching }]
+        ? [{ name: String(config.presence.text).slice(0, 128), type: activityTypes[config.presence.type] ?? ActivityType.Watching }]
         : []
     });
+  }
+  if (config.astroApi?.enabled === true) {
+    try {
+      const presenceServer = createPresenceServer({
+        token: config.astroApi.token,
+        onUpdate: async settings => {
+          readyClient.user.setPresence({
+            status: config.presence.status ?? "online",
+            activities: settings.enabled
+              ? [{
+                  name: settings.name,
+                  type: activityTypes[settings.type],
+                  state: settings.details || undefined
+                }]
+              : []
+          });
+        }
+      });
+      presenceServer.on("error", error => reportOwnerError("Presence API server error", error));
+      presenceServer.listen(
+        Math.max(1, Math.min(65535, Number(config.astroApi.port) || 3001)),
+        String(config.astroApi.host || "0.0.0.0")
+      );
+      console.log("[ASTRO Presence API] Listening on " + String(config.astroApi.host || "0.0.0.0") + ":" + String(Number(config.astroApi.port) || 3001));
+    } catch (error) {
+      reportOwnerError("Could not start Presence API", error);
+    }
   }
   cleanExpired();
   for (const guild of readyClient.guilds.cache.values()) {
