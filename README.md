@@ -86,6 +86,23 @@ ASTRO creates a data folder containing:
 
 Malformed or unreadable JSON files now cause a clear startup error instead of silently falling back to empty data and risking overwriting existing records. Data writes use unique temporary files and atomic replacement.
 
+## Ali Studio presence API
+
+Ali Studio can update ASTRO's bot presence through a token-protected HTTP API. In your private `config.local.js`, add:
+
+```js
+astroApi: {
+  enabled: true,
+  host: "0.0.0.0",
+  port: 3001,
+  token: "REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_16_CHARACTERS"
+}
+```
+
+Use the same secret in Ali Studio's **API token** field. Set the app's API URL to the HTTPS address that reverse-proxies to this service. Do not expose the plain HTTP port directly to the public internet; use your host's HTTPS proxy or TLS termination. The API accepts only authenticated JSON requests and validates activity types and field lengths. `GET /health` is available for a basic health check.
+
+The default API is disabled. It will not start until `astroApi.enabled` is set to `true` and a private token is configured. Never put the API token in GitHub or in the APK source.
+
 ## Optional Rich Presence companion
 
 The optional npm run presence companion is separate from the bot account and requires the official Discord desktop app. It does not use a personal account token. Configure its application and asset keys in config.local.js only if you still use the companion.
