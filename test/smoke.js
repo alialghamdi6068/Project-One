@@ -5,7 +5,8 @@ import { commandsJson } from "../src/commands.js";
 assert.equal(config.discord.ownerId, "1293157778030071920");
 assert.equal(config.behavior.ownerReports, true);
 assert.equal(config.behavior.aiRateLimitMaxRequests, 5);
-assert.equal(config.gemini.model, "gemini-2.5-flash");
+assert.equal(config.gemini.model, "gemini-3.8-flash");
+assert.deepEqual(config.gemini.fallbackModels, ["gemini-3.5-flash-lite"]);
 assert.equal(config.presence.text, "ASTRO • AI Assistant");
 
 const names = commandsJson.map(command => command.name).sort();
