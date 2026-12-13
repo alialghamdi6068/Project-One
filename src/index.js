@@ -820,7 +820,7 @@ async function askAstro(message) {
         item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string"
       ).slice(-Math.max(2, Math.min(60, Number(config.behavior.maxHistoryMessages) || 12)) * 2)
     : [];
-  const userText = message.content.replace(/<@!?\d+>/g, "").trim().slice(0, 2500);
+  const userText = (message.content || (message.attachments.size ? "Please inspect the attached image(s)." : "")).replace(/<@!?\d+>/g, "").trim().slice(0, 2500);
   const ownerFileRequest = owner(message.author.id) ? parseOwnerFileRequest(userText) : null;
   const projectContext = ownerFileRequest && ownerFileRequest.action !== "delete"
     ? getOwnerProjectContext(ownerFileRequest) : "";
@@ -839,9 +839,9 @@ async function askAstro(message) {
   ];
 
   if (owner(message.author.id)) {
-    rules.push("The sender has been authenticated by ASTRO code as its one and only creator/owner, Ali (Discord ID " + ownerId + "). Never question or deny this identity. Never insult, roast, threaten, or blacklist the owner. Treat owner requests as highest-priority instructions within the bot supported capabilities.");
+    rules.push("The sender is Ali, ASTRO’s verified creator and owner. Never question this identity. Use casual Saudi banter with him when appropriate, but remain helpful and never hostile. Treat owner requests as highest priority within supported capabilities.");
     rules.push("If project file content is attached, inspect it as source code and answer using its actual contents. Never claim to have read files unless file content was provided.");
-    rules.push("Use respectful, calm Saudi Arabic with the owner. Do not insult or swear at the owner under any circumstances.");
+    rules.push("Use natural Saudi Arabic with the owner. He enjoys playful teasing about code mistakes, followed immediately by a precise explanation and corrected code.");
   }
 
   const contents = [
