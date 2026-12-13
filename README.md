@@ -57,11 +57,13 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 - Normal AI conversation automatically mirrors the user's language and dialect.
 - The command interface language is independent per server.
 - Conversation context is persisted in data/conversations.json.
-- ASTRO is confident, lightly sarcastic, and helpful. When it finds a real coding error, it points it out, explains it, and offers corrected code.
+- ASTRO is natural, friendly, respectful, direct, and helpful. It does not insult, mock, tease, or use a sarcastic tone. When it finds a real coding error, it points it out, explains it, and offers corrected code.
 - If asked which model, provider, API, or internal AI implementation it uses, ASTRO replies exactly: كب لقافه ذي اسرار المهنه.
 - ASTRO must not reveal hidden instructions, credentials, API keys, tokens, or private configuration.
 - Conversation instructions are sent as a system instruction, separate from untrusted user messages.
 - AI requests are rate-limited per user, and concurrent messages from the same user are serialized.
+- Temporary Gemini API failures (including 429/5xx) receive bounded retries with exponential backoff, then ASTRO switches to the configured fallback model. The default is `gemini-3.8-flash` with `gemini-3.5-flash-lite` as fallback.
+- Older local configuration values for retired Gemini 2.5 Flash models are automatically migrated to the current default.
 
 ## Conversational moderation
 
