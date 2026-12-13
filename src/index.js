@@ -896,8 +896,7 @@ async function askAstro(message) {
       contents,
       config: {
         systemInstruction: rules.join("\n") + (trainingContext ? "\n\n" + trainingContext : "") + (markdownSkills ? "\n\n" + markdownSkills : ""),
-        temperature: 0.75,
-        maxOutputTokens: 1800
+        maxOutputTokens: 2048
       }
     },
     attemptsPerModel: 3,
@@ -993,8 +992,8 @@ client.on(Events.MessageCreate, async message => {
     await message.reply({
       content: temporaryAiFailure
         ? (lang(message.guildId) === "ar"
-          ? "خدمة الذكاء الاصطناعي عليها ضغط حالياً، حاول بعد لحظات. محادثتك محفوظة."
-          : "The AI service is temporarily busy. Please try again in a moment; your conversation history is preserved.")
+          ? "خدمة الذكاء الاصطناعي عليها ضغط حالياً، حاول بعد لحظات. سجل محادثاتك السابق محفوظ."
+          : "The AI service is temporarily busy. Please try again in a moment; your previous conversation history is preserved.")
         : (lang(message.guildId) === "ar"
           ? "واجهت خطأ وأنا أرد. تم إرسال تفاصيله للمالك، جرّب بعد شوي."
           : "I hit an error while replying. The owner has been notified; please try again shortly."),
