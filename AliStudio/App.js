@@ -124,6 +124,16 @@ export default function App() {
     }
   };
 
+  const changeLanguage = async () => {
+    const nextLanguage = language === 'ar' ? 'en' : 'ar';
+    setLanguage(nextLanguage);
+    try {
+      await AsyncStorage.setItem(STORE_KEY, JSON.stringify({ ...profiles, apiUrl, language: nextLanguage }));
+    } catch {
+      Alert.alert(translations[nextLanguage].saveErrorTitle, translations[nextLanguage].saveError);
+    }
+  };
+
   const chooseImage = async () => {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -147,20 +157,30 @@ export default function App() {
     }
     setBusy(true);
     try {
+      await AsyncStorage.setItem(STORE_KEY, JSON.stringify({ ...profiles, apiUrl, language }));
+      await SecureStore.setItemAsync('ali-studio-astro-token', apiToken);
       const base = apiUrl.trim().replace(/\/$/, '');
-      const response = await fetch(base + '/api/astro/presence', {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      let response;
+      try {
+        response = await fetch(base + '/api/astro/presence', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ' + apiToken.trim()
         },
-        body: JSON.stringify({
-          enabled: profiles.astro.enabled,
-          type: profiles.astro.kind,
-          name: profiles.astro.activity,
-          details: profiles.astro.details
-        })
-      });
+          body: JSON.stringify({
+            enabled: profiles.astro.enabled,
+            type: profiles.astro.kind,
+            name: profiles.astro.activity,
+            details: profiles.astro.details
+          }),
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'HTTP ' + response.status);
       Alert.alert(t.sentTitle, data.message || t.sent);
@@ -197,7 +217,7 @@ export default function App() {
             <Text style={s.brand}>ALI STUDIO</Text>
             <Text style={[s.sub, { textAlign }]}>{t.tagline}</Text>
           </View>
-          <Pressable onPress={() => setLanguage(old => old === 'ar' ? 'en' : 'ar')} style={s.languageButton}>
+          <Pressable onPress={changeLanguage} style={s.languageButton}>
             <Text style={s.languageText}>{isAr ? 'EN' : 'عربي'}</Text>
           </Pressable>
         </View>
