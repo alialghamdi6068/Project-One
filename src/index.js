@@ -656,7 +656,8 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === "botmanager") return await onBotManager(interaction);
     if (interaction.commandName === "botadmin") return await onBotAdmin(interaction);
     if (interaction.commandName === "train") return await onTrain(interaction);
-    if (interaction.commandName === "plugin") return await onMarkdownPlugin(interaction);\n    if (interaction.commandName === "code") return await onCode(interaction);
+    if (interaction.commandName === "plugin") return await onMarkdownPlugin(interaction);
+    if (interaction.commandName === "code") return await onCode(interaction);
     if (interaction.commandName === "maintenance") return await onMaintenance(interaction);
     if (await pluginRegistry.dispatchCommand(interaction)) return;
   } catch (error) {
