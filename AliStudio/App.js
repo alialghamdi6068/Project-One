@@ -38,6 +38,8 @@ const translations = {
     saveErrorTitle: 'تعذر الحفظ', saveError: 'تأكد من مساحة الجهاز وحاول مرة ثانية.',
     permissionTitle: 'نحتاج إذن الصور', permission: 'اسمح للتطبيق بالوصول للصور عشان تختار صورة النشاط.',
     missingTitle: 'بيانات ناقصة', missing: 'أدخل رابط API ومفتاح الاتصال الخاصين ببوت ASTRO.',
+    secureUrlTitle: 'الرابط غير آمن', secureUrl: 'استخدم رابط HTTPS آمن لواجهة ASTRO.',
+    tokenShortTitle: 'مفتاح الاتصال قصير', tokenShort: 'مفتاح الاتصال لازم يكون 16 حرفًا على الأقل.',
     sentTitle: 'تم الإرسال', sent: 'وصلت إعدادات النشاط إلى ASTRO.',
     connectionTitle: 'تعذر الاتصال', connection: 'تأكد من الرابط ومن تشغيل API في البوت.',
     playing: 'يلعب', watching: 'يشاهد', listening: 'يستمع', competing: 'يتنافس'
@@ -64,6 +66,8 @@ const translations = {
     saveErrorTitle: 'Could not save', saveError: 'Check your device storage and try again.',
     permissionTitle: 'Photo permission required', permission: 'Allow photo access so you can choose an activity image.',
     missingTitle: 'Missing details', missing: 'Enter the ASTRO API URL and access token.',
+    secureUrlTitle: 'Secure URL required', secureUrl: 'Use an HTTPS URL for the ASTRO API.',
+    tokenShortTitle: 'Token is too short', tokenShort: 'The API token must be at least 16 characters long.',
     sentTitle: 'Sent', sent: 'Activity settings were sent to ASTRO.',
     connectionTitle: 'Connection failed', connection: 'Check the API URL and make sure the bot API is running.',
     playing: 'Playing', watching: 'Watching', listening: 'Listening', competing: 'Competing'
@@ -155,6 +159,14 @@ export default function App() {
       Alert.alert(t.missingTitle, t.missing);
       return;
     }
+    if (!/^https:\/\//i.test(apiUrl.trim())) {
+      Alert.alert(t.secureUrlTitle, t.secureUrl);
+      return;
+    }
+    if (apiToken.trim().length < 16) {
+      Alert.alert(t.tokenShortTitle, t.tokenShort);
+      return;
+    }
     setBusy(true);
     try {
       await AsyncStorage.setItem(STORE_KEY, JSON.stringify({ ...profiles, apiUrl, language }));
@@ -183,7 +195,7 @@ export default function App() {
       }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'HTTP ' + response.status);
-      Alert.alert(t.sentTitle, data.message || t.sent);
+      Alert.alert(t.sentTitle, t.sent);
     } catch (error) {
       Alert.alert(t.connectionTitle, error.message || t.connection);
     } finally {
