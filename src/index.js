@@ -1046,10 +1046,10 @@ client.once(Events.ClientReady, async readyClient => {
       });
       presenceServer.on("error", error => reportOwnerError("Presence API server error", error));
       presenceServer.listen(
-        Math.max(1, Math.min(65535, Number(config.astroApi.port) || 3001)),
+        Math.max(1, Math.min(65535, Number(config.astroApi.port) || 1748)),
         String(config.astroApi.host || "0.0.0.0")
       );
-      console.log("[ASTRO Presence API] Listening on " + String(config.astroApi.host || "0.0.0.0") + ":" + String(Number(config.astroApi.port) || 3001));
+      console.log("[ASTRO Presence API] Listening on " + String(config.astroApi.host || "0.0.0.0") + ":" + String(Number(config.astroApi.port) || 1748));
     } catch (error) {
       reportOwnerError("Could not start Presence API", error);
     }
