@@ -1,0 +1,47 @@
+const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
+
+export function getApiErrorStatus(error) {
+  const direct = Number(error?.status ?? error?.statusCode ?? error?.code);
+  if (Number.isInteger(direct) && direct >= 400 && direct <= 599) return direct;
+  const message = String(error?.message ?? "");
+  const match = message.match(/"code"\s*:\s*(\d{3})/);
+  return match ? Number(match[1]) : null;
+}
+
+export function isTemporaryAiError(error) {
+  const status = getApiErrorStatus(error);
+  return status !== null && RETRYABLE_STATUSES.has(status);
+}
+
+export async function generateWithFallback({
+  generateContent,
+  primaryModel,
+  fallbackModels = [],
+  request,
+  attemptsPerModel = 3,
+  delayMs = 500,
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+}) {
+  if (typeof generateContent !== "function") throw new TypeError("generateContent must be a function.");
+  const models = [...new Set([primaryModel, ...fallbackModels].map(value => String(value ?? "").trim()).filter(Boolean))];
+  if (!models.length) throw new Error("At least one Gemini model must be configured.");
+
+  const attempts = Math.max(1, Math.min(5, Math.floor(Number(attemptsPerModel) || 3)));
+  const baseDelay = Math.max(0, Math.min(10000, Number(delayMs) || 0));
+  let lastError;
+
+  for (const model of models) {
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        const response = await generateContent({ ...request, model });
+        return { response, model };
+      } catch (error) {
+        lastError = error;
+        if (!isTemporaryAiError(error)) throw error;
+        if (attempt + 1 < attempts) await sleep(baseDelay * (2 ** attempt));
+      }
+    }
+  }
+
+  throw lastError ?? new Error("Gemini request failed without an error response.");
+}
