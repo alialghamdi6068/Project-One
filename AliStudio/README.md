@@ -35,13 +35,13 @@ Body:
 }
 ```
 
-The ASTRO bot includes this authenticated endpoint. Enable it in the bot's private `config.local.js`:
+The ASTRO bot includes this authenticated endpoint. Enable it in the bot's private `config.local.js`. For your server, use port `1748`:
 
 ```js
 astroApi: {
   enabled: true,
   host: "0.0.0.0",
-  port: 3001,
+  port: 1748,
   token: "REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_16_CHARACTERS"
 }
 ```
