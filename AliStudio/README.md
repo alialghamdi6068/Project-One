@@ -35,4 +35,15 @@ Body:
 }
 ```
 
-The ASTRO bot must implement this authenticated endpoint before remote presence updates will work. The app does not include or hardcode a bot token.
+The ASTRO bot includes this authenticated endpoint. Enable it in the bot's private `config.local.js`:
+
+```js
+astroApi: {
+  enabled: true,
+  host: "0.0.0.0",
+  port: 3001,
+  token: "REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_16_CHARACTERS"
+}
+```
+
+Use the same token in the app. Put the API behind your host's HTTPS reverse proxy and enter that HTTPS base URL in Ali Studio. Keep the token private; the app stores it in Android secure storage and does not hardcode it.
