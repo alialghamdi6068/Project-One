@@ -17,6 +17,7 @@ import { listProjectFiles, readProjectFile } from "./file-manager.js";
 import { addTraining, removeTraining, buildTrainingContext } from "./training.js";
 import { normalizeMaintenance, canUseDuringMaintenance } from "./maintenance.js";
 import { importMarkdownSkill, listMarkdownSkills, removeMarkdownSkill, buildMarkdownSkillContext } from "./markdown-plugins.js";
+import { executeCode } from "./code-lab.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -588,6 +589,26 @@ async function onMarkdownPlugin(interaction) {
   });
 }
 
+async function onCode(interaction) {
+  if (!await botStaffOnly(interaction)) return;
+  await interaction.deferReply({ ephemeral: true });
+  const language = interaction.options.getString("language", true);
+  const source = interaction.options.getString("source", true);
+  const stdin = interaction.options.getString("stdin") || "";
+  const result = await executeCode({ language, source, stdin }, config.codeRunner || {});
+  const output = (result.output || "(no output)").slice(0, 1500);
+  const error = (result.error || "(no errors)").slice(0, 1200);
+  const status = result.status === "Accepted" ? "✅" : "⚠️";
+  return interaction.editReply({ embeds: [new EmbedBuilder()
+    .setColor(result.status === "Accepted" ? 0x35c98a : 0xe0a13a)
+    .setTitle(status + " ASTRO Code Lab • " + language)
+    .addFields({ name: "Status", value: result.status, inline: true },
+      { name: "Execution time", value: result.time ? result.time + "s" : "—", inline: true },
+      { name: "Output", value: "```\\n" + output.replace(/```/g, "ˋˋˋ") + "\\n```" },
+      { name: "Errors / compiler", value: "```\\n" + error.replace(/```/g, "ˋˋˋ") + "\\n```" })
+    .setFooter({ text: "Isolated runner • output is truncated for Discord" })] });
+}
+
 async function onServers(interaction) {
   if (!await ownerOnly(interaction)) return;
   const guilds = [...client.guilds.cache.values()];
@@ -635,7 +656,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === "botmanager") return await onBotManager(interaction);
     if (interaction.commandName === "botadmin") return await onBotAdmin(interaction);
     if (interaction.commandName === "train") return await onTrain(interaction);
-    if (interaction.commandName === "plugin") return await onMarkdownPlugin(interaction);
+    if (interaction.commandName === "plugin") return await onMarkdownPlugin(interaction);\n    if (interaction.commandName === "code") return await onCode(interaction);
     if (interaction.commandName === "maintenance") return await onMaintenance(interaction);
     if (await pluginRegistry.dispatchCommand(interaction)) return;
   } catch (error) {
