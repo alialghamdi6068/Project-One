@@ -20,4 +20,15 @@ function mergeConfig(base, override) {
   return merged;
 }
 
-export default mergeConfig(exampleConfig, localConfig);
+const config = mergeConfig(exampleConfig, localConfig);
+
+// Gemini 2.5 Flash was retired from the Developer API in December 2026.
+// Migrate older local config files automatically so existing hosts keep working.
+if (["gemini-2.5-flash", "gemini-2.5-flash-lite"].includes(config.gemini.model)) {
+  config.gemini.model = exampleConfig.gemini.model;
+}
+if (!Array.isArray(config.gemini.fallbackModels)) {
+  config.gemini.fallbackModels = [...exampleConfig.gemini.fallbackModels];
+}
+
+export default config;
