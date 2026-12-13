@@ -13,6 +13,12 @@ export default {
     model: "gemini-3.8-flash",
     fallbackModels: ["gemini-3.5-flash-lite"]
   },
+  astroApi: {
+    enabled: false,
+    host: "0.0.0.0",
+    port: 3001,
+    token: "PUT_A_LONG_RANDOM_TOKEN_HERE"
+  },
   presence: {
     enabled: true,
     status: "online",
