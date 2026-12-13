@@ -604,8 +604,8 @@ async function onCode(interaction) {
     .setTitle(status + " ASTRO Code Lab • " + language)
     .addFields({ name: "Status", value: result.status, inline: true },
       { name: "Execution time", value: result.time ? result.time + "s" : "—", inline: true },
-      { name: "Output", value: "```\\n" + output.replace(/```/g, "ˋˋˋ") + "\\n```" },
-      { name: "Errors / compiler", value: "```\\n" + error.replace(/```/g, "ˋˋˋ") + "\\n```" })
+      { name: "Output", value: "```\n" + output.replace(/```/g, "ˋˋˋ") + "\n```" },
+      { name: "Errors / compiler", value: "```\n" + error.replace(/```/g, "ˋˋˋ") + "\n```" })
     .setFooter({ text: "Isolated runner • output is truncated for Discord" })] });
 }
 
