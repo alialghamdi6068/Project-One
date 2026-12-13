@@ -8,9 +8,6 @@
     "android": {
       "package": "com.alialghamdi.alistudio",
       "versionCode": 1
-    },
-    "plugins": [
-      "@react-native-async-storage/async-storage"
-    ]
+    }
   }
 }
