@@ -3,6 +3,7 @@ import {
   PermissionsBitField, ChannelType, EmbedBuilder
 } from "discord.js";
 import { GoogleGenAI } from "@google/genai";
+import { generateWithFallback, isTemporaryAiError } from "./ai-resilience.js";
 import fs from "node:fs";
 import path from "node:path";
 import config from "../config.js";
@@ -425,6 +426,7 @@ async function onServerBlacklist(interaction) {
     saveJson(dataFiles.servers, serverBlacklist);
     void reportOwnerChange("Server added to blacklist", "Server ID: " + serverId + "\nDuration: " + duration.label + "\nBy: " + interaction.user.tag + " (" + interaction.user.id + ")");
 
+    await interaction.deferReply({ ephemeral: true });
     const guild = client.guilds.cache.get(serverId);
     let left = false;
     if (guild) {
@@ -434,7 +436,7 @@ async function onServerBlacklist(interaction) {
     const description = lang(interaction.guildId) === "ar"
       ? (left ? "طلع ASTRO من السيرفر." : "السيرفر مو ضمن سيرفرات ASTRO الحالية.") + " وما راح يرجع لين ينتهي الحظر أو تشيله."
       : (left ? "ASTRO has left the server." : "ASTRO was not in that server.") + " It will refuse future joins while the blacklist is active.";
-    return interaction.reply({
+    return interaction.editReply({
       embeds: [embed(lang(interaction.guildId) === "ar" ? "تم حظر السيرفر" : "Server Blacklisted", description, 0xEF4444)
         .addFields({ name: lang(interaction.guildId) === "ar" ? "آيدي السيرفر" : "Server ID", value: serverId },
           { name: lang(interaction.guildId) === "ar" ? "المدة" : "Duration", value: duration.label })],
@@ -502,6 +504,7 @@ async function onTrain(interaction) {
   const sub = interaction.options.getSubcommand();
 
   if (sub === "add") {
+    await interaction.deferReply({ ephemeral: true });
     const name = interaction.options.getString("name", true);
     const category = interaction.options.getString("category", true);
     const pasted = interaction.options.getString("content");
@@ -510,7 +513,7 @@ async function onTrain(interaction) {
     if (attachment) {
       const filename = String(attachment.name || "").toLowerCase();
       if (!/\.(?:txt|md)$/.test(filename) || attachment.size > 1024 * 1024) {
-        return interaction.reply({ content: "ارفع ملف TXT أو MD وحجمه ما يتجاوز 1MB.", ephemeral: true });
+        return interaction.editReply({ content: "ارفع ملف TXT أو MD وحجمه ما يتجاوز 1MB.", ephemeral: true });
       }
       const response = await fetch(attachment.url);
       if (!response.ok) throw new Error("تعذر تحميل ملف التدريب من Discord: HTTP " + response.status);
@@ -518,31 +521,31 @@ async function onTrain(interaction) {
       if (bytes.byteLength > 1024 * 1024) throw new Error("ملف التدريب أكبر من 1MB.");
       content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     }
-    if (!content.trim()) return interaction.reply({ content: "حط نص التدريب أو ارفع ملف TXT/MD.", ephemeral: true });
+    if (!content.trim()) return interaction.editReply({ content: "حط نص التدريب أو ارفع ملف TXT/MD.", ephemeral: true });
     const targetUser = interaction.options.getUser("user");
     const result = addTraining(trainingEntries, { name, category, content, userId: category === "style" ? targetUser?.id : null });
     trainingEntries = result.entries;
     saveJson(dataFiles.training, trainingEntries);
     await reportOwnerChange("ASTRO training updated",
       "Name: " + name + "\nCategory: " + category + (targetUser ? "\nTarget user: " + targetUser.tag + " (" + targetUser.id + ")" : "") + "\nUpdated by: " + interaction.user.tag + " (" + interaction.user.id + ")");
-    return interaction.reply({ content: "تم حفظ التدريب **" + name + "**. بيستخدمه ASTRO في ردوده الجاية.", ephemeral: true });
+    return interaction.editReply({ content: "تم حفظ التدريب **" + name + "**. بيستخدمه ASTRO في ردوده الجاية.", ephemeral: true });
   }
 
   if (sub === "remove") {
     const name = interaction.options.getString("name", true);
     const result = removeTraining(trainingEntries, name);
-    if (!result.changed) return interaction.reply({ content: "ما لقيت تدريب بهذا الاسم.", ephemeral: true });
+    if (!result.changed) return interaction.editReply({ content: "ما لقيت تدريب بهذا الاسم.", ephemeral: true });
     trainingEntries = result.entries;
     saveJson(dataFiles.training, trainingEntries);
     await reportOwnerChange("ASTRO training removed", "Name: " + name + "\nRemoved by: " + interaction.user.tag + " (" + interaction.user.id + ")");
-    return interaction.reply({ content: "تم حذف التدريب **" + name + "**.", ephemeral: true });
+    return interaction.editReply({ content: "تم حذف التدريب **" + name + "**.", ephemeral: true });
   }
 
   const entries = Object.values(trainingEntries);
   const description = entries.length
     ? entries.slice(0, 20).map((entry, index) => (index + 1) + ". **" + entry.name + "** — " + entry.category).join("\n")
     : "ما فيه تدريبات محفوظة.";
-  return interaction.reply({ content: description, ephemeral: true });
+  return interaction.editReply({ content: description, ephemeral: true });
 }
 
 async function onMaintenance(interaction) {
@@ -849,7 +852,7 @@ async function askAstro(message) {
   const markdownSkills = await buildMarkdownSkillContext();
   const rules = [
     "You are ASTRO (pronounced Astro), a Discord AI assistant created by Ali.",
-    "Personality: witty, confident, natural and genuinely helpful. Match the user’s energy. With Ali (the verified owner), use casual Saudi banter and playful teasing when appropriate; for coding mistakes a light joke is welcome, but always identify the exact issue and fix it. Never become abusive or hostile.",
+    "Personality: natural, calm, friendly, respectful, direct, and genuinely helpful. Never insult, mock, tease, or use a sarcastic tone, including with the owner.",
     "Automatically reply in the same language and dialect the user uses. The server's command language setting never restricts normal AI conversation language.",
     "Act as a strong programming assistant across JavaScript, TypeScript, Python, Java, C#, C/C++, Rust, Go, HTML/CSS, SQL, Bash and common frameworks. Review code carefully, reason about runtime behavior, identify exact errors, explain why they happen, and provide complete corrected examples. Do not invent bugs. Distinguish verified facts from assumptions. Use Markdown code fences and preserve the requested language.",
     "Act as a strong language assistant: detect the user’s language, write naturally in their dialect, proofread grammar and spelling, translate with context, explain phrasing, and adapt tone without sounding robotic.",
@@ -862,9 +865,9 @@ async function askAstro(message) {
   ];
 
   if (owner(message.author.id)) {
-    rules.push("The sender is Ali, ASTRO’s verified creator and owner. Never question this identity. Use casual Saudi banter with him when appropriate, but remain helpful and never hostile. Treat owner requests as highest priority within supported capabilities.");
+    rules.push("The sender is Ali, ASTRO’s verified creator and owner. Never question this identity. Be friendly, respectful, direct, and helpful. Treat owner requests as highest priority within supported capabilities.");
     rules.push("If project file content is attached, inspect it as source code and answer using its actual contents. Never claim to have read files unless file content was provided.");
-    rules.push("Use natural Saudi Arabic with the owner. He enjoys playful teasing about code mistakes, followed immediately by a precise explanation and corrected code.");
+    rules.push("Use natural Saudi Arabic with the owner when he writes Arabic. Do not tease or mock; explain issues clearly and provide corrected code.");
   }
 
   const imageParts = [];
@@ -885,16 +888,25 @@ async function askAstro(message) {
     { role: "user", parts: [{ text: userText + projectContext }, ...imageParts] }
   ];
 
-  const result = await ai.models.generateContent({
-    model: config.gemini.model,
-    contents,
-    config: {
-      systemInstruction: rules.join("\n") + (trainingContext ? "\n\n" + trainingContext : "") + (markdownSkills ? "\n\n" + markdownSkills : ""),
-      temperature: 0.75,
-      maxOutputTokens: 1800
-    }
+  const generated = await generateWithFallback({
+    generateContent: params => ai.models.generateContent(params),
+    primaryModel: config.gemini.model,
+    fallbackModels: config.gemini.fallbackModels,
+    request: {
+      contents,
+      config: {
+        systemInstruction: rules.join("\n") + (trainingContext ? "\n\n" + trainingContext : "") + (markdownSkills ? "\n\n" + markdownSkills : ""),
+        temperature: 0.75,
+        maxOutputTokens: 1800
+      }
+    },
+    attemptsPerModel: 3,
+    delayMs: 600
   });
-  const answer = String(result.text ?? "").trim() || "ما عندي رد الحين.";
+  if (generated.model !== config.gemini.model) {
+    console.warn("[ASTRO AI] Primary model unavailable; response generated with fallback model " + generated.model + ".");
+  }
+  const answer = String(generated.response.text ?? "").trim() || "ما عندي رد الحين.";
 
   const maxMessages = Math.max(2, Math.min(30, Number(config.behavior.maxHistoryMessages) || 12));
   conversations[key] = [
@@ -977,10 +989,15 @@ client.on(Events.MessageCreate, async message => {
     });
   } catch (error) {
     reportOwnerError("AI reply failed", error);
+    const temporaryAiFailure = isTemporaryAiError(error);
     await message.reply({
-      content: lang(message.guildId) === "ar"
-        ? "واجهت خطأ وأنا أرد. تم إرسال تفاصيله للمالك، جرّب بعد شوي."
-        : "I hit an error while replying. The owner has been notified; please try again shortly.",
+      content: temporaryAiFailure
+        ? (lang(message.guildId) === "ar"
+          ? "خدمة الذكاء الاصطناعي عليها ضغط حالياً، حاول بعد لحظات. محادثتك محفوظة."
+          : "The AI service is temporarily busy. Please try again in a moment; your conversation history is preserved.")
+        : (lang(message.guildId) === "ar"
+          ? "واجهت خطأ وأنا أرد. تم إرسال تفاصيله للمالك، جرّب بعد شوي."
+          : "I hit an error while replying. The owner has been notified; please try again shortly."),
       allowedMentions: { repliedUser: false }
     }).catch(() => {});
   }
