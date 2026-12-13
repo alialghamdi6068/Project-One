@@ -81,21 +81,7 @@ export const commandDefinitions = [
     c.addSubcommand(s => s.setName("list").setDescription("List imported Markdown skills"));
     return c;
   })(),
-  (() => {
-    const c = new SlashCommandBuilder().setName("code").setDescription("Run code in ASTRO's isolated code lab");
-    c.addSubcommand(s => s.setName("run").setDescription("Execute code in a sandbox")
-      .addStringOption(o => o.setName("language").setDescription("Programming language").setRequired(true)
-        .addChoices(
-          {name:"Python",value:"python"},{name:"JavaScript",value:"javascript"},
-          {name:"TypeScript",value:"typescript"},{name:"Java",value:"java"},
-          {name:"C",value:"c"},{name:"C++",value:"cpp"},{name:"C#",value:"csharp"},
-          {name:"Go",value:"go"},{name:"Rust",value:"rust"},{name:"PHP",value:"php"},
-          {name:"Ruby",value:"ruby"},{name:"Bash",value:"bash"}
-        ))
-      .addStringOption(o => o.setName("source").setDescription("Code to execute (max 12KB)").setRequired(true).setMaxLength(12000))
-      .addStringOption(o => o.setName("stdin").setDescription("Optional standard input").setRequired(false).setMaxLength(4000)));
-    return c;
-  })(),
+
  ];
 
 export const commandsJson = commandDefinitions.map(c => c.toJSON());
