@@ -9,7 +9,7 @@ assert.equal(config.gemini.model, "gemini-2.5-flash");
 assert.equal(config.presence.text, "ASTRO • AI Assistant");
 
 const names = commandsJson.map(command => command.name).sort();
-assert.deepEqual(names, ["blacklist", "botadmin", "botmanager", "language", "maintenance", "serverblacklist", "servers", "setroom", "train"]);
+assert.deepEqual(names, ["blacklist", "botadmin", "botmanager", "language", "maintenance", "plugin", "serverblacklist", "servers", "setroom", "train"]);
 
 const userBlacklist = commandsJson.find(command => command.name === "blacklist");
 assert.deepEqual(userBlacklist.options.map(option => option.name), ["add", "remove", "list"]);
@@ -27,3 +27,6 @@ const train = commandsJson.find(command => command.name === "train");
 assert.deepEqual(train.options.map(option => option.name), ["add", "remove", "list"]);
 const maintenance = commandsJson.find(command => command.name === "maintenance");
 assert.deepEqual(maintenance.options.map(option => option.name), ["enable", "disable", "status"]);
+
+const plugin = commandsJson.find(command => command.name === "plugin");
+assert.deepEqual(plugin.options.map(option => option.name), ["add", "remove", "list"]);
