@@ -16,7 +16,7 @@ export default {
   astroApi: {
     enabled: false,
     host: "0.0.0.0",
-    port: 3001,
+    port: 1748,
     token: "PUT_A_LONG_RANDOM_TOKEN_HERE"
   },
   presence: {
