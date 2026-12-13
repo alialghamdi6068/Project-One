@@ -28,7 +28,7 @@ const translations = {
     imageHint: 'الصورة للمعاينة داخل التطبيق.',
     linkBot: 'ربط البوت', apiDesc: 'اربط التطبيق بواجهة API الخاصة ببوت ASTRO.',
     apiBase: 'رابط API الأساسي', token: 'مفتاح الاتصال',
-    apiPlaceholder: 'https://your-domain.com', tokenPlaceholder: 'API Token',
+    apiPlaceholder: 'http://your-server:3001', tokenPlaceholder: 'API Token',
     tokenHint: 'المفتاح يُحفظ في التخزين الآمن على جهازك. لا تشاركه مع أحد.',
     preview: 'معاينة النشاط', on: 'النشاط مفعّل', off: 'النشاط متوقف',
     save: 'حفظ الإعدادات', send: 'إرسال الإعدادات إلى ASTRO',
@@ -38,7 +38,7 @@ const translations = {
     saveErrorTitle: 'تعذر الحفظ', saveError: 'تأكد من مساحة الجهاز وحاول مرة ثانية.',
     permissionTitle: 'نحتاج إذن الصور', permission: 'اسمح للتطبيق بالوصول للصور عشان تختار صورة النشاط.',
     missingTitle: 'بيانات ناقصة', missing: 'أدخل رابط API ومفتاح الاتصال الخاصين ببوت ASTRO.',
-    secureUrlTitle: 'الرابط غير آمن', secureUrl: 'استخدم رابط HTTPS آمن لواجهة ASTRO.',
+    secureUrlTitle: 'رابط غير صالح', secureUrl: 'استخدم رابطًا يبدأ بـ http:// أو https://.',
     tokenShortTitle: 'مفتاح الاتصال قصير', tokenShort: 'مفتاح الاتصال لازم يكون 16 حرفًا على الأقل.',
     sentTitle: 'تم الإرسال', sent: 'وصلت إعدادات النشاط إلى ASTRO.',
     connectionTitle: 'تعذر الاتصال', connection: 'تأكد من الرابط ومن تشغيل API في البوت.',
@@ -56,7 +56,7 @@ const translations = {
     imageHint: 'This image is shown in the in-app preview.',
     linkBot: 'Connect bot', apiDesc: 'Connect the app to your ASTRO bot API.',
     apiBase: 'API base URL', token: 'API token',
-    apiPlaceholder: 'https://your-domain.com', tokenPlaceholder: 'API token',
+    apiPlaceholder: 'http://your-server:3001', tokenPlaceholder: 'API token',
     tokenHint: 'Your token is stored securely on this device. Never share it.',
     preview: 'Activity preview', on: 'Activity enabled', off: 'Activity disabled',
     save: 'Save settings', send: 'Send settings to ASTRO',
@@ -66,7 +66,7 @@ const translations = {
     saveErrorTitle: 'Could not save', saveError: 'Check your device storage and try again.',
     permissionTitle: 'Photo permission required', permission: 'Allow photo access so you can choose an activity image.',
     missingTitle: 'Missing details', missing: 'Enter the ASTRO API URL and access token.',
-    secureUrlTitle: 'Secure URL required', secureUrl: 'Use an HTTPS URL for the ASTRO API.',
+    secureUrlTitle: 'Invalid URL', secureUrl: 'Use a URL starting with http:// or https://.',
     tokenShortTitle: 'Token is too short', tokenShort: 'The API token must be at least 16 characters long.',
     sentTitle: 'Sent', sent: 'Activity settings were sent to ASTRO.',
     connectionTitle: 'Connection failed', connection: 'Check the API URL and make sure the bot API is running.',
@@ -159,7 +159,7 @@ export default function App() {
       Alert.alert(t.missingTitle, t.missing);
       return;
     }
-    if (!/^https:\/\//i.test(apiUrl.trim())) {
+    if (!/^https?:\/\//i.test(apiUrl.trim()) || !/^https?:\/\/[^\s/]+(?:\:\d+)?(?:\/.*)?$/i.test(apiUrl.trim())) {
       Alert.alert(t.secureUrlTitle, t.secureUrl);
       return;
     }
