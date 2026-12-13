@@ -534,18 +534,18 @@ async function onTrain(interaction) {
   if (sub === "remove") {
     const name = interaction.options.getString("name", true);
     const result = removeTraining(trainingEntries, name);
-    if (!result.changed) return interaction.editReply({ content: "ما لقيت تدريب بهذا الاسم.", ephemeral: true });
+    if (!result.changed) return interaction.reply({ content: "ما لقيت تدريب بهذا الاسم.", ephemeral: true });
     trainingEntries = result.entries;
     saveJson(dataFiles.training, trainingEntries);
     await reportOwnerChange("ASTRO training removed", "Name: " + name + "\nRemoved by: " + interaction.user.tag + " (" + interaction.user.id + ")");
-    return interaction.editReply({ content: "تم حذف التدريب **" + name + "**.", ephemeral: true });
+    return interaction.reply({ content: "تم حذف التدريب **" + name + "**.", ephemeral: true });
   }
 
   const entries = Object.values(trainingEntries);
   const description = entries.length
     ? entries.slice(0, 20).map((entry, index) => (index + 1) + ". **" + entry.name + "** — " + entry.category).join("\n")
     : "ما فيه تدريبات محفوظة.";
-  return interaction.editReply({ content: description, ephemeral: true });
+  return interaction.reply({ content: description, ephemeral: true });
 }
 
 async function onMaintenance(interaction) {
