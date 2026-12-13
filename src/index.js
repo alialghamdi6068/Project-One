@@ -569,7 +569,26 @@ async function onMaintenance(interaction) {
   });
 }
 
-async function onMarkdownPlugin(interaction) {\n  if (!await botManagerOnly(interaction)) return;\n  const sub = interaction.options.getSubcommand();\n  if (sub === "add") {\n    await interaction.deferReply({ ephemeral: true });\n    const result = await importMarkdownSkill(interaction.options.getString("url", true));\n    return interaction.editReply("تم استيراد مهارة Markdown **" + result.name + "**. بتدخل كسياق مساعد، وما تشغّل كود JavaScript.");\n  }\n  if (sub === "remove") {\n    const name = await removeMarkdownSkill(interaction.options.getString("name", true));\n    return interaction.reply({ content: "تم حذف المهارة **" + name + "**.", ephemeral: true });\n  }\n  const skills = await listMarkdownSkills();\n  return interaction.reply({ content: skills.length ? skills.map(x => "**" + x.name + "** — " + x.description).join("\\n").slice(0, 1800) : "ما فيه مهارات Markdown مستوردة.", ephemeral: true });\n}\n\nasync function onServers(interaction) {
+async function onMarkdownPlugin(interaction) {
+  if (!await botManagerOnly(interaction)) return;
+  const sub = interaction.options.getSubcommand();
+  if (sub === "add") {
+    await interaction.deferReply({ ephemeral: true });
+    const result = await importMarkdownSkill(interaction.options.getString("url", true));
+    return interaction.editReply("تم استيراد مهارة Markdown **" + result.name + "**. بتدخل كسياق مساعد، وما تشغّل كود JavaScript.");
+  }
+  if (sub === "remove") {
+    const name = await removeMarkdownSkill(interaction.options.getString("name", true));
+    return interaction.reply({ content: "تم حذف المهارة **" + name + "**.", ephemeral: true });
+  }
+  const skills = await listMarkdownSkills();
+  return interaction.reply({
+    content: skills.length ? skills.map(x => "**" + x.name + "** — " + x.description).join("\n").slice(0, 1800) : "ما فيه مهارات Markdown مستوردة.",
+    ephemeral: true
+  });
+}
+
+async function onServers(interaction) {
   if (!await ownerOnly(interaction)) return;
   const guilds = [...client.guilds.cache.values()];
   const description = guilds.length
