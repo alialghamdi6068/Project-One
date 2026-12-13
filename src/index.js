@@ -634,7 +634,8 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === "servers") return await onServers(interaction);
     if (interaction.commandName === "botmanager") return await onBotManager(interaction);
     if (interaction.commandName === "botadmin") return await onBotAdmin(interaction);
-    if (interaction.commandName === "train") return await onTrain(interaction);\n    if (interaction.commandName === "plugin") return await onMarkdownPlugin(interaction);
+    if (interaction.commandName === "train") return await onTrain(interaction);
+    if (interaction.commandName === "plugin") return await onMarkdownPlugin(interaction);
     if (interaction.commandName === "maintenance") return await onMaintenance(interaction);
     if (await pluginRegistry.dispatchCommand(interaction)) return;
   } catch (error) {
@@ -940,7 +941,13 @@ client.on(Events.MessageCreate, async message => {
       }
     }
 
-    if (message.guildId && await handleConversationalModeration(message)) return;\n\n    if (message.guildId && owner(message.author.id) && /^(?:تعال|تعالوا)\\s+(?:خاص|الخاص)$/iu.test(message.content.trim())) {\n      await message.author.send("أبشر، جيتك بالخاص. كمل كلامك هنا وبفصل محادثة الخاص عن محادثات السيرفرات.").catch(() => null);\n      await message.reply({ content: "رسلت لك بالخاص 👌", allowedMentions: { repliedUser: false } });\n      return;\n    }
+    if (message.guildId && await handleConversationalModeration(message)) return;
+
+    if (message.guildId && owner(message.author.id) && /^(?:تعال|تعالوا)\s+(?:خاص|الخاص)$/iu.test(message.content.trim())) {
+      await message.author.send("أبشر، جيتك بالخاص. كمل كلامك هنا وبفصل محادثة الخاص عن محادثات السيرفرات.").catch(() => null);
+      await message.reply({ content: "رسلت لك بالخاص 👌", allowedMentions: { repliedUser: false } });
+      return;
+    }
 
     const selectedChannel = message.guildId ? guildSettings[message.guildId]?.aiChannelId : null;
     const inAiChannel = Boolean(selectedChannel && message.channelId === selectedChannel);
