@@ -2,10 +2,20 @@
   "expo": {
     "name": "Ali Studio",
     "slug": "ali-studio",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "plugins": [["expo-image-picker", {"photosPermission":"Allow Ali Studio to access your photos so you can choose an activity image."}]],
-    "android": {"package":"com.alialghamdi.alistudio","versionCode":2}
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Ali Studio to access your photos so you can choose an activity image."
+        }
+      ]
+    ],
+    "android": {
+      "package": "com.alialghamdi.alistudio",
+      "versionCode": 3
+    }
   }
 }
