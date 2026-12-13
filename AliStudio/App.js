@@ -191,7 +191,7 @@ export default function App() {
     }
     setBusy(true);
     try {
-      await AsyncStorage.setItem(STORE_KEY, JSON.stringify({ ...profiles, apiUrl, language }));
+      await AsyncStorage.setItem(STORE_KEY, JSON.stringify({ ...profiles, apiUrl, appIcon, language }));
       await SecureStore.setItemAsync('ali-studio-astro-token', apiToken);
       const base = apiUrl.trim().replace(/\/$/, '');
       const controller = new AbortController();
