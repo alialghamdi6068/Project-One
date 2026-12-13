@@ -943,7 +943,7 @@ client.on(Events.MessageCreate, async message => {
 
     if (message.guildId && await handleConversationalModeration(message)) return;
 
-    if (message.guildId && owner(message.author.id) && /^(?:تعال|تعالوا)\s+(?:خاص|الخاص)$/iu.test(message.content.trim())) {
+    if (message.guildId && owner(message.author.id) && /^(?:تعال|تعالوا)\s+(?:خاص|الخاص)$/iu.test((message.content || "").trim())) {
       await message.author.send("أبشر، جيتك بالخاص. كمل كلامك هنا وبفصل محادثة الخاص عن محادثات السيرفرات.").catch(() => null);
       await message.reply({ content: "رسلت لك بالخاص 👌", allowedMentions: { repliedUser: false } });
       return;
