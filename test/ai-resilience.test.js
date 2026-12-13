@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateWithFallback } from "../src/ai-resilience.js";
+
+test("retries temporary Gemini 503 responses and succeeds on the next attempt", async () => {
+  let calls = 0;
+  const result = await generateWithFallback({
+    primaryModel: "gemini-3.8-flash",
+    fallbackModels: [],
+    request: { contents: [] },
+    attemptsPerModel: 3,
+    delayMs: 0,
+    sleep: async () => {},
+    generateContent: async ({ model }) => {
+      calls += 1;
+      if (calls < 3) {
+        const error = new Error('{"error":{"code":503,"status":"UNAVAILABLE"}}');
+        error.status = 503;
+        throw error;
+      }
+      return { text: "recovered", model };
+    }
+  });
+  assert.equal(calls, 3);
+  assert.equal(result.model, "gemini-3.8-flash");
+  assert.equal(result.response.text, "recovered");
+});
+
+test("uses the fallback model when the primary model stays unavailable", async () => {
+  const attempted = [];
+  const result = await generateWithFallback({
+    primaryModel: "primary",
+    fallbackModels: ["fallback"],
+    request: { contents: [] },
+    attemptsPerModel: 2,
+    delayMs: 0,
+    sleep: async () => {},
+    generateContent: async ({ model }) => {
+      attempted.push(model);
+      if (model === "primary") {
+        const error = new Error("service unavailable");
+        error.status = 503;
+        throw error;
+      }
+      return { text: "fallback answer" };
+    }
+  });
+  assert.deepEqual(attempted, ["primary", "primary", "fallback"]);
+  assert.equal(result.model, "fallback");
+  assert.equal(result.response.text, "fallback answer");
+});
+
+test("does not retry permanent client errors", async () => {
+  let calls = 0;
+  await assert.rejects(() => generateWithFallback({
+    primaryModel: "primary",
+    fallbackModels: ["fallback"],
+    request: {},
+    attemptsPerModel: 3,
+    delayMs: 0,
+    sleep: async () => {},
+    generateContent: async () => {
+      calls += 1;
+      const error = new Error("bad request");
+      error.status = 400;
+      throw error;
+    }
+  }), /bad request/);
+  assert.equal(calls, 1);
+});
