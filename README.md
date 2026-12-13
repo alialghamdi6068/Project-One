@@ -35,9 +35,17 @@ ASTRO automatically discovers top-level `.js` files in `plugins/` at startup. Ea
 
 Plugins run with the same Node.js process permissions as ASTRO and must be treated as trusted code. ASTRO does not download plugins or install dependencies automatically. A broken plugin is logged and skipped without preventing other plugins from loading.
 
+## ASTRO Code Lab
+
+- `/code run language:python source:<code> stdin:<optional>` runs a program through an external Judge0 CE-compatible isolated runner.
+- Access is limited to ASTRO bot owner, managers, and admins.
+- Supported language IDs: Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Ruby, and Bash.
+- Configure `codeRunner.endpoint` and optional `codeRunner.apiKey` in `config.local.js`. The endpoint must be your trusted Judge0 CE-compatible HTTPS API. Leave it empty to keep execution disabled.
+- The bot does not execute user code inside its own process. The runner must enforce CPU, memory, process, and wall-clock limits and run submissions in disposable sandboxes. Do not expose an unauthenticated public runner.
+
 ## Commands
 
-- /setroom channel:#channel — Administrator only. Selects the AI channel for that server.
+- /code run language:python source:print(1 + 1) — Bot Owner, Bot Manager, or Bot Admin. Runs code in the configured isolated runner.\n- /setroom channel:#channel — Administrator only. Selects the AI channel for that server.
 - /language set language:Arabic — Administrator only. Sets that server's command messages and embeds to Arabic.
 - /language set language:English — Administrator only. Sets that server's command messages and embeds to English.
 - /blacklist add user:@user duration:7d — Bot Owner, Bot Manager, or Bot Admin. Blocks a user. Leave duration empty for permanent.
