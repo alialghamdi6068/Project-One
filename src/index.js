@@ -607,7 +607,7 @@ async function onServers(interaction) {
 client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
-    const guildOnlyCommands = new Set(["setroom", "language", "blacklist", "serverblacklist", "botmanager", "botadmin"]);
+    const guildOnlyCommands = new Set(["setroom", "language", "blacklist", "serverblacklist", "botmanager", "botadmin", "plugin"]);
     if (!interaction.guildId && guildOnlyCommands.has(interaction.commandName)) {
       return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
     }
