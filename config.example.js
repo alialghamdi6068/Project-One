@@ -29,6 +29,10 @@ export default {
     smallImageText: "Developer",
     buttons: []
   },
+  codeRunner: {
+    endpoint: "",
+    apiKey: ""
+  },
   behavior: {
     maxHistoryMessages: 12,
     aiRateLimitWindowMs: 30000,
