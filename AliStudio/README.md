@@ -46,4 +46,4 @@ astroApi: {
 }
 ```
 
-Use the same token in the app. Put the API behind your host's HTTPS reverse proxy and enter that HTTPS base URL in Ali Studio. Keep the token private; the app stores it in Android secure storage and does not hardcode it.
+Use the same token in the app. Ali Studio accepts both `http://` and `https://` base URLs. Android cleartext traffic is enabled for hosts that only provide HTTP. **HTTP is unencrypted**: use it only on a trusted/private network because the API token and requests can be intercepted. Prefer HTTPS for any public server. Keep the token private; the app stores it in Android secure storage and does not hardcode it.
