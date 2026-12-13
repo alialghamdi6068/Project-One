@@ -18,6 +18,8 @@ const defaults = {
 const translations = {
   ar: {
     tagline: 'مركز التحكم بالنشاط',
+    appIconTitle: 'أيقونة التطبيق', appIconChoose: '＋ اختر أيقونة من الاستديو',
+    appIconHint: 'احفظ اختيارك ومعاينته هنا. تغيير أيقونة التطبيق المثبتة يحتاج إصدار APK جديد بهذه الصورة.', appIconRemove: 'إزالة الاختيار',
     personal: 'حسابي الشخصي', astro: 'ASTRO',
     personalTitle: 'تخصيص حسابك', astroTitle: 'تخصيص ASTRO',
     separate: 'كل حساب له إعداداته المستقلة.',
@@ -46,6 +48,8 @@ const translations = {
   },
   en: {
     tagline: 'Activity Control Center',
+    appIconTitle: 'App icon', appIconChoose: '＋ Choose icon from gallery',
+    appIconHint: 'Save and preview your choice here. Changing the installed launcher icon requires a new APK built with this image.', appIconRemove: 'Remove selection',
     personal: 'My Account', astro: 'ASTRO',
     personalTitle: 'Personal Profile', astroTitle: 'ASTRO Profile',
     separate: 'Each profile has its own independent settings.',
@@ -79,6 +83,7 @@ export default function App() {
   const [tab, setTab] = useState('personal');
   const [language, setLanguage] = useState('ar');
   const [profiles, setProfiles] = useState(defaults);
+  const [appIcon, setAppIcon] = useState('');
   const [apiUrl, setApiUrl] = useState('');
   const [apiToken, setApiToken] = useState('');
   const [busy, setBusy] = useState(false);
@@ -100,6 +105,7 @@ export default function App() {
             astro: { ...defaults.astro, ...(saved.astro || {}) }
           });
           setApiUrl(saved.apiUrl || '');
+          setAppIcon(saved.appIcon || '');
           if (saved.language === 'ar' || saved.language === 'en') setLanguage(saved.language);
         }
         const token = await SecureStore.getItemAsync('ali-studio-astro-token');
@@ -119,7 +125,7 @@ export default function App() {
 
   const save = async () => {
     try {
-      await AsyncStorage.setItem(STORE_KEY, JSON.stringify({ ...profiles, apiUrl, language }));
+      await AsyncStorage.setItem(STORE_KEY, JSON.stringify({ ...profiles, apiUrl, appIcon, language }));
       if (apiToken) await SecureStore.setItemAsync('ali-studio-astro-token', apiToken);
       else await SecureStore.deleteItemAsync('ali-studio-astro-token');
       Alert.alert(t.savedTitle, t.saved);
@@ -132,7 +138,7 @@ export default function App() {
     const nextLanguage = language === 'ar' ? 'en' : 'ar';
     setLanguage(nextLanguage);
     try {
-      await AsyncStorage.setItem(STORE_KEY, JSON.stringify({ ...profiles, apiUrl, language: nextLanguage }));
+      await AsyncStorage.setItem(STORE_KEY, JSON.stringify({ ...profiles, apiUrl, appIcon, language: nextLanguage }));
     } catch {
       Alert.alert(translations[nextLanguage].saveErrorTitle, translations[nextLanguage].saveError);
     }
@@ -149,6 +155,22 @@ export default function App() {
         mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.85
       });
       if (!result.canceled && result.assets?.[0]?.uri) update('image', result.assets[0].uri);
+    } catch {
+      Alert.alert(t.permissionTitle, t.permission);
+    }
+  };
+
+  const chooseAppIcon = async () => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(t.permissionTitle, t.permission);
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1
+      });
+      if (!result.canceled && result.assets?.[0]?.uri) setAppIcon(result.assets[0].uri);
     } catch {
       Alert.alert(t.permissionTitle, t.permission);
     }
@@ -232,6 +254,18 @@ export default function App() {
           <Pressable onPress={changeLanguage} style={s.languageButton}>
             <Text style={s.languageText}>{isAr ? 'EN' : 'عربي'}</Text>
           </Pressable>
+        </View>
+
+        <View style={s.card}>
+          <Text style={[s.heading, { textAlign }]}>{t.appIconTitle}</Text>
+          <Text style={[s.hint, { textAlign }]}>{t.appIconHint}</Text>
+          <View style={[s.appIconRow, { flexDirection: rowDirection }]}>
+            {appIcon ? <Image source={{ uri: appIcon }} style={s.appIconPreview} /> : <View style={s.appIconEmpty}><Text style={s.avatarText}>A</Text></View>}
+            <View style={s.appIconActions}>
+              <Pressable style={s.upload} onPress={chooseAppIcon}><Text style={s.uploadText}>{t.appIconChoose}</Text></Pressable>
+              {appIcon ? <Pressable onPress={() => setAppIcon('')}><Text style={s.remove}>{t.appIconRemove}</Text></Pressable> : null}
+            </View>
+          </View>
         </View>
 
         <View style={[s.tabs, { flexDirection: rowDirection }]}>
@@ -354,6 +388,10 @@ const s = StyleSheet.create({
   multiline: { minHeight: 82, textAlignVertical: 'top' },
   upload: { borderWidth: 1, borderColor: PURPLE, borderStyle: 'dashed', borderRadius: 12, padding: 15, alignItems: 'center', backgroundColor: '#211630', minHeight: 48, justifyContent: 'center' },
   uploadText: { color: '#d9c3ff', fontWeight: '700' },
+  appIconRow: { alignItems: 'center', gap: 14, marginTop: 12 },
+  appIconPreview: { width: 88, height: 88, borderRadius: 20, backgroundColor: '#0d0a14' },
+  appIconEmpty: { width: 88, height: 88, borderRadius: 20, backgroundColor: PURPLE, alignItems: 'center', justifyContent: 'center' },
+  appIconActions: { flex: 1, gap: 10 },
   imageRow: { alignItems: 'center', gap: 14, marginTop: 12 },
   chosenImage: { width: 64, height: 64, borderRadius: 12 },
   remove: { color: '#ff7777', fontSize: 12, fontWeight: '700' },
