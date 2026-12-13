@@ -2,7 +2,7 @@
   "expo": {
     "name": "Ali Studio",
     "slug": "ali-studio",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "plugins": [
@@ -15,7 +15,8 @@
     ],
     "android": {
       "package": "com.alialghamdi.alistudio",
-      "versionCode": 5
+      "versionCode": 6,
+      "usesCleartextTraffic": true
     }
   }
 }
