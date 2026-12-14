@@ -19,28 +19,11 @@ export default {
     model: "qwen2.5:3b",
     timeoutMs: 120000
   },
-  astroApi: {
-    enabled: false,
-    host: "0.0.0.0",
-    port: 1748,
-    token: "PUT_A_LONG_RANDOM_TOKEN_HERE"
-  },
   presence: {
     enabled: true,
     status: "dnd",
     type: "Watching",
     text: "ASTRO • AI Assistant"
-  },
-  desktopPresence: {
-    enabled: false,
-    applicationId: "PUT_DISCORD_APPLICATION_ID_HERE",
-    details: "Ali Studio",
-    state: "Astro",
-    largeImageKey: "ali-studio-large",
-    largeImageText: "Ali Studio",
-    smallImageKey: "ali-studio-small",
-    smallImageText: "Developer",
-    buttons: []
   },
   behavior: {
     maxHistoryMessages: 12,
