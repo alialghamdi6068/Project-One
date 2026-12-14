@@ -780,6 +780,13 @@ async function handleConversationalModeration(message) {
       if (!channel || channel.guildId !== message.guildId) return { error: "ما لقيت الروم المطلوب في هالسيرفر." };
       action.resolvedChannel = channel;
     }
+    if (action.messageId) {
+      const targetMessage = await message.channel.messages.fetch(action.messageId).catch(() => null);
+      if (!targetMessage || targetMessage.guildId !== message.guildId || targetMessage.channelId !== message.channelId) {
+        return { error: "ما لقيت الرسالة المطلوبة في نفس الروم." };
+      }
+      action.resolvedMessage = targetMessage;
+    }
     return { target, role };
   }
 
@@ -806,6 +813,9 @@ async function handleConversationalModeration(message) {
         const deleted = await message.channel.bulkDelete(action.count, true);
         return "أبشر بي، حذفت " + deleted.size + " رسالة. الرسائل الأقدم من 14 يوم ما تنحذف بالحذف الجماعي.";
       }
+      case "messageDelete":
+        await action.resolvedMessage.delete();
+        return "أبشر بي، حذفت الرسالة اللي رديت عليها.";
       case "channelCreate": {
         const type = action.channelType === "category" ? ChannelType.GuildCategory : action.channelType === "voice" ? ChannelType.GuildVoice : ChannelType.GuildText;
         const channel = await message.guild.channels.create({ name: action.name, type, reason });
@@ -859,7 +869,7 @@ async function handleConversationalModeration(message) {
   const addressedToAstro = message.mentions.has(client.user) || referencedMessage?.author?.id === client.user.id || message.channelId === guildSettings[message.guildId]?.aiChannelId;
   if (!addressedToAstro) return false;
 
-  const action = parseServerAction(message.content, message.channelId, [client.user.id]);
+  const action = parseServerAction(message.content, message.channelId, [client.user.id], referencedMessage?.id ?? null);
   if (!action) return false;
   const requester = await message.guild.members.fetch(message.author.id).catch(() => null);
   const botMember = message.guild.members.me;
