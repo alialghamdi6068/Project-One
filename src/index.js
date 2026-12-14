@@ -1076,8 +1076,8 @@ client.on(Events.MessageCreate, async message => {
       ? await message.channel.messages.fetch(message.reference.messageId).catch(() => null)
       : null;
     const repliedToBot = referencedMessage?.author?.id === client.user.id;
-    const ownerDirectMessage = !message.guildId && owner(message.author.id);
-    if (!isMessageAddressedToBot({ mentionsBot: mentioned, repliedToBot, inAiChannel }) && !ownerDirectMessage) return;
+    const directMessage = !message.guildId;
+    if (!isMessageAddressedToBot({ mentionsBot: mentioned, repliedToBot, inAiChannel }) && !directMessage) return;
 
     if (!allowAiRequest(message.author.id)) {
       await message.reply({
