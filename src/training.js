@@ -34,6 +34,6 @@ export function buildTrainingContext(entries = {}, userId = null) {
   const sections = [];
   if (styles.length) sections.push("[OWNER TRAINING — STYLE]\n" + styles.map(item => "- " + item.name + ": " + item.content).join("\n"));
   if (knowledge.length) sections.push("[OWNER TRAINING — KNOWLEDGE]\n" + knowledge.map(item => "- " + item.name + ": " + item.content).join("\n"));
-  if (programming.length) sections.push("[OWNER TRAINING — PROGRAMMING]\\n" + programming.map(item => "- " + item.name + ": " + item.content).join("\\n"));
+  if (programming.length) sections.push("[OWNER TRAINING — PROGRAMMING]\n" + programming.map(item => "- " + item.name + ": " + item.content).join("\n"));
   return sections.join("\n\n").slice(0, MAX_CONTEXT_CHARS);
 }
