@@ -8,6 +8,7 @@ const duration = subcommand => subcommand.addStringOption(option => option
 
 export const commandDefinitions = [
   new SlashCommandBuilder().setName("setroom").setDescription("Set ASTRO's AI channel")
+    .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator)
     .addChannelOption(o => o.setName("channel").setDescription("AI text channel").setRequired(true)),
   new SlashCommandBuilder().setName("language").setDescription("Set this server's command language")
     .addSubcommand(s => s.setName("set").setDescription("Choose Arabic or English")
