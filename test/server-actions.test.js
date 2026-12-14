@@ -122,3 +122,8 @@ test("server actions require the matching Discord permission or server ownership
   assert.equal(canPerformServerAction({ id: "owner", permissions: new PermissionsBitField(0n) }, PermissionsBitField.Flags.ManageChannels, "owner"), true);
   assert.equal(canPerformServerAction(null, PermissionsBitField.Flags.ManageChannels), false);
 });
+
+test("does not treat a missing requester and owner ID as a matching server owner", async () => {
+  const { canPerformServerAction } = await import("../src/server-actions.js");
+  assert.equal(canPerformServerAction({ permissions: new PermissionsBitField(0n) }, PermissionsBitField.Flags.ManageChannels), false);
+});
