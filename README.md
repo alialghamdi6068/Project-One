@@ -6,7 +6,7 @@ ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private s
 
 1. Install Node.js 20.11 or newer.
 2. Copy config.example.js to config.local.js, then fill discord.token, discord.clientId, and gemini.apiKey. config.local.js is ignored by Git and must never be committed.
-4. Enable Message Content Intent and Server Members Intent in the Discord Developer Portal. Server Members Intent is needed for join/leave owner reports.
+4. Enable Message Content Intent and Server Members Intent for AI and member-related moderation features.
 5. Invite ASTRO with View Channels, Send Messages, Read Message History, Use Application Commands, Ban Members, Kick Members, Moderate Members, Manage Messages, and the required server events. Grant only the permissions you intend ASTRO to use.
 6. Run npm install.
 7. Run npm run check and npm test.
