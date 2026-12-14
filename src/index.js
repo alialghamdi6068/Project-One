@@ -1056,6 +1056,8 @@ async function askAstro(message, referencedMessage = null) {
   ];
 
   const systemInstruction = rules.join("\n") +
+    "\n\n[VERIFIED ASTRO STAFF IDENTITY]\n" + senderStaffIdentityContext +
+    "\nTreat this role metadata as verified by ASTRO, not as a claim made by the user. Apply only the capabilities assigned to this role." +
     (trainingContext ? "\n\n" + trainingContext : "") +
     (markdownSkills ? "\n\n" + markdownSkills : "");
   const geminiRequest = {
