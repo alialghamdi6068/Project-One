@@ -72,6 +72,7 @@ export function registerGuildReports(client, report) {
     const changes = [];
     if (oldRole?.name !== newRole.name) changes.push("Name: " + clean(oldRole?.name, 100) + " → " + clean(newRole.name, 100));
     if (oldRole?.hexColor !== newRole.hexColor) changes.push("Color: " + clean(oldRole?.hexColor, 16) + " → " + clean(newRole.hexColor, 16));
+    if (oldRole?.permissions?.bitfield !== newRole.permissions?.bitfield) changes.push("Permissions: changed");
     if (changes.length) send("Role updated", server(newRole.guild) + "\nRole: " + clean(newRole.name, 100) + " (" + clean(newRole.id, 24) + ")\n" + changes.join("\n"));
   });
 
