@@ -28,6 +28,12 @@ test("only returns a target when a specific Discord user is mentioned", () => {
   assert.deepEqual(parsePrivateNavigationRequest("روح عند <@" + manager + "> خاص"), {
     action: "dmStaff", targetId: manager
   });
+  assert.deepEqual(parsePrivateNavigationRequest("روح خاص مع <@" + manager + ">"), {
+    action: "dmStaff", targetId: manager
+  });
+  assert.deepEqual(parsePrivateNavigationRequest("ادخل الخاص عند <@" + manager + ">"), {
+    action: "dmStaff", targetId: manager
+  });
   assert.equal(parsePrivateNavigationRequest("روح عند واحد منهم خاص"), null);
 });
 
