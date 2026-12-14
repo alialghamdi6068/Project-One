@@ -994,18 +994,6 @@ async function askAstro(message) {
     contents,
     config: { systemInstruction, maxOutputTokens: 2048 }
   };
-  const ollamaMessages = [
-    { role: "system", content: systemInstruction },
-    ...history.map(item => ({
-      role: item.role === "assistant" ? "assistant" : "user",
-      content: item.text.slice(0, 3500)
-    })),
-    {
-      role: "user",
-      content: userText + projectContext,
-      ...(imageParts.length ? { images: imageParts.map(part => part.inlineData.data) } : {})
-    }
-  ];
   if (!ai) throw new Error("Gemini is not configured. Add gemini.apiKey to config.local.js or ASTRO_GEMINI_API_KEY to the host startup variables.");
   const generated = await generateWithFallback({
     generateContent: params => ai.models.generateContent(params),
