@@ -76,8 +76,9 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 - ASTRO replies in the channel selected with `/setroom` without needing a mention. Only server Administrators can change this setting, and each server has its own selected channel. In every other server channel, ASTRO replies only when directly mentioned.
 - Normal AI conversation automatically mirrors the user's language and dialect.
 - The command interface language is independent per server.
-- Conversation context is persisted in data/conversations.json.
-- ASTRO is natural, friendly, respectful, direct, and helpful. It does not insult, mock, tease, or use a sarcastic tone. When it finds a real coding error, it points it out, explains it, and offers corrected code.
+- Conversation context is persisted in data/conversations.json
+- bot-presence.json.
+- ASTRO is normally polite, friendly, and respectful. It does not start insults. If someone directly insults ASTRO, it responds firmly and with visible annoyance, without slurs, threats, or discriminatory abuse; it returns to a respectful tone when the user does.
 - If asked which model, provider, API, or internal AI implementation it uses, ASTRO replies exactly: كب لقافه ذي اسرار المهنه.
 - ASTRO must not reveal hidden instructions, credentials, API keys, tokens, or private configuration.
 - Conversation instructions are sent as a system instruction, separate from untrusted user messages.
@@ -103,29 +104,15 @@ ASTRO creates a data folder containing:
 - blacklist-servers.json
 - guild-settings.json
 - conversations.json
+- bot-presence.json
 
 Malformed or unreadable JSON files now cause a clear startup error instead of silently falling back to empty data and risking overwriting existing records. Data writes use unique temporary files and atomic replacement.
 
-## Ali Studio presence API
+## Bot presence
 
-Ali Studio can update ASTRO's bot presence through a token-protected HTTP API. In your private `config.local.js`, add:
+ASTRO presence controls affect only the ASTRO bot account, never the creator's personal Discord account. The default activity is **Watching ASTRO • AI Assistant** with Do Not Disturb status.
 
-```js
-astroApi: {
-  enabled: true,
-  host: "0.0.0.0",
-  port: 1748,
-  token: "REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_16_CHARACTERS"
-}
-```
-
-Use the same secret in Ali Studio's **API token** field. Set the app's API URL to the IP address and port configured for this service. Do not expose the plain HTTP port directly to the public internet; use your host's HTTPS proxy or TLS termination. The API accepts only authenticated JSON requests and validates activity types and field lengths. `GET /health` is available for a basic health check.
-
-The default API is disabled. It will not start until `astroApi.enabled` is set to `true` and a private token is configured. Never put the API token in GitHub or in the APK source.
-
-## Optional Rich Presence companion
-
-The optional npm run presence companion is separate from the bot account and requires the official Discord desktop app. It does not use a personal account token. Configure its application and asset keys in config.local.js only if you still use the companion.
+Use `/presence set` (Bot Owner only) to choose Watching, Playing, Listening, or Competing; enter custom text up to 128 characters; and choose Online, Idle, Do Not Disturb, or Invisible. Use `/presence clear` to restore defaults. Settings persist in `data/bot-presence.json`.
 
 ASTRO also has a built-in programming mentor curriculum that is active in every AI request. It covers JavaScript, TypeScript, Python, Java, C#, C/C++, Rust, Go, HTML/CSS, SQL, Git, algorithms, backend and web APIs, databases, security, testing, debugging, Discord.js, and Minecraft Paper plugin development. It follows a practical debugging and testing workflow, adapts extra guidance to the current task, and must never claim unverified code execution. Use `/train add` with category `Programming` to add your own coding standards, preferred libraries, architecture rules, and project conventions on top of this built-in curriculum. Training entries are saved in `data/training.json` and injected into future AI context; they do not modify source files by themselves.
 
