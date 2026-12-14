@@ -19,15 +19,15 @@ ASTRO has three separate bot-level roles. These roles are stored in `data/bot-ac
 
 - **Bot Owner** — the configured `discord.ownerId` only. Can appoint or remove Bot Managers and has full bot-level access. The owner cannot be blacklisted.
 - **Bot Manager** — appointed or removed only by the Bot Owner with `/botmanager`. Can appoint or remove Bot Admins and use bot blacklist tools.
-- **Bot Admin** — appointed or removed by a Bot Owner or Bot Manager with `/botadmin`. Can use blacklist tools only; cannot manage bot staff, owner settings, hosting, or bot configuration.
+- **Bot Admin** — appointed or removed by the Bot Owner only with `/botadmin`. Can use blacklist tools only; cannot manage servers, bot staff, owner settings, hosting, or bot configuration.
 
 Commands:
 - `/botmanager add user:@user`, `remove`, `list` — Bot Owner only.
-- `/botadmin add user:@user`, `remove`, `list` — Bot Owner or Bot Manager.
+- `/botadmin add user:@user`, `remove`, `list` — Bot Owner only.
 - `/blacklist` and `/serverblacklist` — Bot Owner, Bot Manager, or Bot Admin.
 - `/servers` — Bot Owner only.
 
-The Bot Owner is protected from being added to the user blacklist. Bot staff commands are server-only; they cannot be run from DMs.
+The Bot Owner is protected from being added to the user blacklist. Bot staff management commands are server-only; `/servers` remains available to the Bot Owner in DMs.
 
 ## Plugins
 
@@ -46,7 +46,7 @@ Plugins run with the same Node.js process permissions as ASTRO and must be treat
 - /serverblacklist add server_id:ID duration:7d — Bot Owner, Bot Manager, or Bot Admin. Saves the server blacklist entry and makes ASTRO leave that server.
 - /serverblacklist remove server_id:ID — Bot Owner, Bot Manager, or Bot Admin.
 - /serverblacklist list — Bot Owner, Bot Manager, or Bot Admin.
-- /servers — Bot Owner, Bot Manager, or Bot Admin. Lists servers ASTRO currently belongs to.
+- /servers — Bot Owner only. Lists servers ASTRO currently belongs to.
 
 Durations accept m (minutes), h (hours), or d (days), such as 10m, 2h, and 7d. Leave duration empty for permanent. Expired entries are removed automatically when the bot starts or receives activity.
 
