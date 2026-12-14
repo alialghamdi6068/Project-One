@@ -1,11 +1,12 @@
 # ASTRO — Discord AI
 
-ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private settings are stored in config.local.js, which is ignored by Git. ASTRO uses Discord Do Not Disturb status.
+ASTRO is a multilingual Discord AI assistant that uses local Ollama as its primary AI provider and Google Gemini as a fallback. Private settings are stored in config.local.js, which is ignored by Git. ASTRO uses Discord Do Not Disturb status.
 
 ## Setup
 
 1. Install Node.js 20.11 or newer.
-2. Copy config.example.js to config.local.js, then fill discord.token, discord.clientId, and gemini.apiKey there. config.local.js is ignored by Git and must never be committed.
+2. Copy config.example.js to config.local.js, then fill discord.token and discord.clientId. Add gemini.apiKey to enable cloud fallback. config.local.js is ignored by Git and must never be committed.
+3. Run Ollama on the same host as ASTRO, download the configured model (default `qwen2.5:3b`), and keep its local API at `http://127.0.0.1:11434`. If Ollama is unavailable, ASTRO logs the failure and falls back to Gemini.
 3. Enable Message Content Intent and Server Members Intent in the Discord Developer Portal. Server Members Intent is needed for join/leave owner reports.
 4. Invite ASTRO with View Channels, Send Messages, Read Message History, Use Application Commands, Ban Members, Kick Members, Moderate Members, Manage Messages, and the required server events. Grant only the permissions you intend ASTRO to use.
 5. Run npm install.
@@ -81,7 +82,7 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 - ASTRO must not reveal hidden instructions, credentials, API keys, tokens, or private configuration.
 - Conversation instructions are sent as a system instruction, separate from untrusted user messages.
 - AI requests are rate-limited per user, and concurrent messages from the same user are serialized.
-- Temporary Gemini API failures (including 429/5xx) receive bounded retries with exponential backoff, then ASTRO switches to the configured fallback model. The default is `gemini-3.8-flash` with `gemini-3.5-flash-lite` as fallback.
+- Ollama is the primary provider (`http://127.0.0.1:11434`, default model `qwen2.5:3b`). Provider changes and connection failures are written to host console logs. If Ollama fails, ASTRO uses Gemini; Gemini model fallback retries are bounded with exponential backoff. Configure Ollama and Gemini in `config.local.js`.
 - Older local configuration values for retired Gemini 2.5 Flash models are automatically migrated to the current default.
 
 ## Conversational moderation
@@ -125,5 +126,7 @@ The default API is disabled. It will not start until `astroApi.enabled` is set t
 ## Optional Rich Presence companion
 
 The optional npm run presence companion is separate from the bot account and requires the official Discord desktop app. It does not use a personal account token. Configure its application and asset keys in config.local.js only if you still use the companion.
+
+Use `/train add` with category `Programming` to teach ASTRO coding standards, preferred libraries, architecture rules, and project conventions. Training entries are saved in `data/training.json` and injected into future AI context; they do not modify source files by themselves.
 
 The tracked config.js loads the public defaults from config.example.js and merges your ignored config.local.js overrides. Never commit real tokens or API keys.
