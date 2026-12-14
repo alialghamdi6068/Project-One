@@ -80,7 +80,7 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 
 - In any channel where ASTRO is mentioned or directly replied to, or in the channel selected with /setroom, the server owner or a member with the matching Discord permission can ask ASTRO naturally to perform supported server actions. A Discord Administrator has all Discord permissions. ASTRO must also have the matching permission.
 - Both role hierarchies must be above the target for member actions; the server owner is exempt from the requester-side hierarchy check.
-- ASTRO asks for explicit confirmation in the same channel. Confirmation expires after 60 seconds and is bound to the same requester and server.
+- ASTRO executes supported actions immediately after validating the requester’s Discord permissions, the bot’s permissions, target validity, and role hierarchy.
 - The server owner, requester, and ASTRO itself cannot be targeted by member actions. Discord bulk deletion cannot remove messages older than 14 days. Successful actions are privately reported to the configured owner.
 
 ## Server activity logs
