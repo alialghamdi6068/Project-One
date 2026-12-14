@@ -4,7 +4,6 @@ import {
 } from "discord.js";
 import { GoogleGenAI } from "@google/genai";
 import { generateWithFallback, isTemporaryAiError } from "./ai-resilience.js";
-import { generateWithProviderFallback, generateOllamaChat } from "./ai-providers.js";
 import { auditProject, formatAuditReport } from "./project-audit.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -1007,31 +1006,18 @@ async function askAstro(message) {
       ...(imageParts.length ? { images: imageParts.map(part => part.inlineData.data) } : {})
     }
   ];
-  const generated = await generateWithProviderFallback({
-    logger: console,
-    generateOllama: async () => {
-      if (config.ollama?.enabled === false) throw new Error("Ollama is disabled in config.");
-      return generateOllamaChat({
-        baseUrl: config.ollama?.baseUrl || "http://127.0.0.1:11434",
-        model: config.ollama?.model || "qwen2.5:3b",
-        messages: ollamaMessages,
-        timeoutMs: config.ollama?.timeoutMs || 120000
-      });
-    },
-    generateGemini: async () => {
-      if (!ai) throw new Error("Gemini fallback is not configured. Add gemini.apiKey to config.local.js.");
-      const result = await generateWithFallback({
-        generateContent: params => ai.models.generateContent(params),
-        primaryModel: config.gemini.model,
-        fallbackModels: config.gemini.fallbackModels,
-        request: geminiRequest,
-        attemptsPerModel: 3,
-        delayMs: 600
-      });
-      return { text: result.response.text, model: result.model };
-    }
+  if (!ai) throw new Error("Gemini is not configured. Add gemini.apiKey to config.local.js or ASTRO_GEMINI_API_KEY to the host startup variables.");
+  const generated = await generateWithFallback({
+    generateContent: params => ai.models.generateContent(params),
+    primaryModel: config.gemini.model,
+    fallbackModels: config.gemini.fallbackModels,
+    request: geminiRequest,
+    attemptsPerModel: 3,
+    delayMs: 600
   });
-  const answer = String(generated.text ?? "").trim() || "ما عندي رد الحين.";
+  console.info("[ASTRO AI] Provider: Gemini.");
+  const generatedText = generated.response.text;
+  const answer = String(generatedText ?? "").trim() || "ما عندي رد الحين.";
 
   const maxMessages = Math.max(2, Math.min(30, Number(config.behavior.maxHistoryMessages) || 12));
   conversations[key] = [
