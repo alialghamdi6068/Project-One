@@ -62,3 +62,20 @@ export function buildDiscordMessageContext({ message, referencedMessage } = {}) 
   }
   return sections.join("\n");
 }
+
+export function getDiscordEmbedImageUrls(messages = []) {
+  const allowedHosts = new Set(["cdn.discordapp.com", "media.discordapp.net"]);
+  const urls = [];
+  for (const message of messages.filter(Boolean)) {
+    for (const embed of (message.embeds ?? []).slice(0, 5)) {
+      for (const url of [embed.image?.url, embed.thumbnail?.url]) {
+        if (!url) continue;
+        try {
+          const parsed = new URL(url);
+          if (parsed.protocol === "https:" && allowedHosts.has(parsed.hostname)) urls.push(parsed.href);
+        } catch {}
+      }
+    }
+  }
+  return [...new Set(urls)].slice(0, 4);
+}
