@@ -13,7 +13,7 @@ test("built-in programming mentor covers practical engineering disciplines", () 
 test("mentor instructions require a safe engineering workflow and honest verification", () => {
   assert.match(PROGRAMMING_MENTOR_INSTRUCTIONS, /reproduce the problem/i);
   assert.match(PROGRAMMING_MENTOR_INSTRUCTIONS, /tests?/i);
-  assert.match(PROGRAMMING_MENTOR_INSTRUCTIONS, /never claim.*run/i);
+  assert.match(PROGRAMMING_MENTOR_INSTRUCTIONS, /never claim you ran code/i);
   assert.match(PROGRAMMING_MENTOR_INSTRUCTIONS, /secrets/i);
 });
 
