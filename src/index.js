@@ -24,6 +24,7 @@ import { normalizeBotPresence, buildDiscordPresence } from "./bot-presence.js";
 import { parseOwnerBotAction } from "./owner-bot-actions.js";
 import { isMessageAddressedToBot, buildDiscordMessageContext, buildDiscordProfileContext, getDiscordEmbedImageUrls } from "./message-context.js";
 import { buildLanguageUnderstandingContext } from "./language-understanding.js";
+import { buildBotStaffIdentity, getBotStaffRole, parsePrivateNavigationRequest } from "./bot-navigation.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -515,7 +516,9 @@ async function onBotManager(interaction) {
     if (!result.changed) return interaction.reply({ content: "ما تغير شيء. تأكد أن المستخدم مو المالك أو أن حالته الحالية تسمح بالتعديل.", ephemeral: true });
     botAccess = result.access;
     saveJson(dataFiles.botAccess, botAccess);
-    return interaction.reply({ content: sub === "add" ? "تم تعيينه Bot Manager." : "تمت إزالة Bot Manager.", ephemeral: true });
+    let dmSent = false;
+    if (sub === "add") dmSent = Boolean(await user.send("هلا! علي عيّنك Bot Manager في ASTRO. صار عندك صلاحية مدير البوت، وتقدر تكلمني بالخاص أو تكتب «تعال خاص» في سيرفر أكون فيه.").then(() => true).catch(() => false));
+    return interaction.reply({ content: sub === "add" ? "تم تعيينه Bot Manager وحفظت هويته وصلاحياته. " + (dmSent ? "أرسلت له رسالة تعريف بالخاص." : "ما قدرت أرسل له خاص؛ يمكن الخاص مقفل.") : "تمت إزالة Bot Manager.", ephemeral: true });
   }
   const list = botAccess.managers.length ? botAccess.managers.map(id => "<@" + id + ">").join("\n") : "ما فيه Bot Managers حالياً.";
   return interaction.reply({ content: "**Bot Managers**\n" + list, ephemeral: true, allowedMentions: { parse: [] } });
@@ -532,7 +535,9 @@ async function onBotAdmin(interaction) {
     if (!result.changed) return interaction.reply({ content: "ما تغير شيء. يمكن المستخدم Bot Admin أو Bot Manager مسبقاً، أو تحاول تضيف مالك البوت.", ephemeral: true });
     botAccess = result.access;
     saveJson(dataFiles.botAccess, botAccess);
-    return interaction.reply({ content: sub === "add" ? "تم تعيينه Bot Admin." : "تمت إزالة Bot Admin.", ephemeral: true });
+    let dmSent = false;
+    if (sub === "add") dmSent = Boolean(await user.send("هلا! علي عيّنك Bot Admin في ASTRO. صار البوت يعرف حسابك وصلاحيتك، وتقدر تكلمني بالخاص أو تكتب «تعال خاص» في سيرفر أكون فيه.").then(() => true).catch(() => false));
+    return interaction.reply({ content: sub === "add" ? "تم تعيينه Bot Admin وحفظت هويته وصلاحياته. " + (dmSent ? "أرسلت له رسالة تعريف بالخاص." : "ما قدرت أرسل له خاص؛ يمكن الخاص مقفل.") : "تمت إزالة Bot Admin.", ephemeral: true });
   }
   const list = botAccess.admins.length ? botAccess.admins.map(id => "<@" + id + ">").join("\n") : "ما فيه Bot Admins حالياً.";
   return interaction.reply({ content: "**Bot Admins**\n" + list, ephemeral: true, allowedMentions: { parse: [] } });
@@ -644,18 +649,36 @@ async function onInvite(interaction) {
 
 async function onServers(interaction) {
   if (!await ownerOnly(interaction)) return;
-  const guilds = [...client.guilds.cache.values()];
-  const description = guilds.length
-    ? guilds.slice(0, 25).map((guild, i) =>
-      (i + 1) + ". **" + guild.name.replace(/[*_~]/g, "") + "**\nID: " + guild.id + " • " +
-      (guild.memberCount ?? "?") + " " + tr(interaction.guildId, "members")
-    ).join("\n\n")
-    : tr(interaction.guildId, "emptyGuilds");
-  return interaction.reply({
-    embeds: [embed(lang(interaction.guildId) === "ar" ? "سيرفرات ASTRO" : "ASTRO Servers", description)
-      .addFields({ name: tr(interaction.guildId, "total"), value: String(guilds.length), inline: true })],
-    ephemeral: true
-  });
+  await interaction.deferReply({ ephemeral: true });
+  const guilds = [...client.guilds.cache.values()].sort((a, b) => a.name.localeCompare(b.name));
+  if (!guilds.length) return interaction.editReply({ content: tr(interaction.guildId, "emptyGuilds") });
+  const entries = [];
+  for (const guild of guilds) {
+    let inviteUrl = null;
+    try {
+      const me = guild.members.me ?? await guild.members.fetchMe();
+      const channels = await guild.channels.fetch();
+      const inviteChannel = [...channels.values()].find(channel => channel &&
+        [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type) &&
+        channel.permissionsFor(me)?.has(PermissionsBitField.Flags.CreateInstantInvite));
+      if (inviteChannel) {
+        const invite = await inviteChannel.createInvite({ maxAge: 86400, maxUses: 0, unique: true, reason: "ASTRO owner requested the server invite list" });
+        inviteUrl = invite.url;
+      }
+    } catch (error) {
+      console.warn("[ASTRO] Could not create a server invite for " + guild.id + ": " + error.message);
+    }
+    entries.push("**" + guild.name.replace(/[*_~]/g, "") + "**\nID: " + guild.id + " • " + (guild.memberCount ?? "?") + " " + tr(interaction.guildId, "members") +
+      (inviteUrl ? "\nInvite (24h): " + inviteUrl : "\nInvite: ما عندي صلاحية Create Invite في أي روم."));
+  }
+  const pages = [];
+  for (let i = 0; i < entries.length; i += 12) pages.push(entries.slice(i, i + 12));
+  for (let page = 0; page < pages.length; page++) {
+    const card = embed("ASTRO Servers • " + (page + 1) + "/" + pages.length, pages[page].join("\n\n"))
+      .addFields({ name: "Total servers", value: String(guilds.length), inline: true });
+    if (page === 0) await interaction.editReply({ embeds: [card] });
+    else await interaction.followUp({ embeds: [card], ephemeral: true });
+  }
 }
 
 async function onDiagnostics(interaction) {
@@ -932,6 +955,7 @@ async function askAstro(message, referencedMessage = null) {
   const senderUser = await client.users.fetch(message.author.id).catch(() => message.author);
   const senderMember = message.guildId ? await message.guild.members.fetch(message.author.id).catch(() => message.member) : null;
   const senderProfileContext = buildDiscordProfileContext({ user: senderUser, member: senderMember, label: "the current message author" });
+  const senderStaffIdentityContext = buildBotStaffIdentity(message.author.id, ownerId, botAccess);
   const mentionedProfileSections = [];
   for (const mentionedUser of [...message.mentions.users.values()].filter(user => user.id !== client.user.id && user.id !== message.author.id).slice(0, 3)) {
     const fullUser = await client.users.fetch(mentionedUser.id).catch(() => mentionedUser);
@@ -973,7 +997,7 @@ async function askAstro(message, referencedMessage = null) {
     "SELF-KNOWLEDGE — answer questions about your identity and features confidently and accurately:",
     "- You are ASTRO, a Discord AI assistant. You can chat in servers and direct messages, help with programming, writing, translation, explanations, and image understanding when an image is successfully provided to you.",
     "- In each server, an Administrator chooses your no-mention chat channel with /setroom. In that selected channel, you can reply without being mentioned. In other server channels, reply only when a user directly mentions you. Each server's selected channel is independent.",
-    "- You support these slash commands: /presence set|clear (ASTRO owner changes only the bot account activity and online status); /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /skills (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM). /invite provides a Discord button for adding you to a server; it requests Administrator permissions. Never promise a command option that is not actually available.",
+    "- You support these slash commands: /presence set|clear (ASTRO owner changes only the bot account activity and online status); /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /skills (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM). /invite provides a Discord button for adding you to a server; it requests Administrator permissions. /servers is owner-only and generates a 24-hour invite for every joined server where ASTRO has Create Instant Invite permission. Bot Managers and Bot Admins are global ASTRO staff roles assigned by the owner; recognize their identity in every server and in DMs. Never promise a command option that is not actually available.",
     "- In a private DM with the verified owner, you can add a user to ASTRO’s blacklist with «حطه بلاك ليست @user», remove a user with «شيله من البلاك ليست @user», or show the list with «ورني البلاك ليست». These commands affect ASTRO user access only.",
     "- You can perform supported conversational moderation actions when the requester is the Discord server owner or has the matching Discord permission in that server. A Discord Administrator has all Discord permissions; ASTRO still checks its own permissions, role hierarchy, target validity, ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
     "- Supported actions include ban, unban, kick, timeout, remove timeout, delete a replied-to message, bulk-delete up to 100 recent messages, create/delete/rename channels, lock/unlock channels, set slowmode, create/delete roles, add/remove roles, and change nicknames.",
@@ -1028,7 +1052,7 @@ async function askAstro(message, referencedMessage = null) {
       role: item.role === "assistant" ? "model" : "user",
       parts: [{ text: item.text.slice(0, 3500) }]
     })),
-    { role: "user", parts: [{ text: userText + "\n\n" + languageUnderstandingContext + projectContext + "\n\n" + senderProfileContext + (repliedProfileContext ? "\n\n" + repliedProfileContext : "") + (mentionedProfilesContext ? "\n\n" + mentionedProfilesContext : "") + (discordMessageContext ? "\n\n" + discordMessageContext : "") + (attachmentContext ? "\n\n" + attachmentContext : "") }, ...imageParts] }
+    { role: "user", parts: [{ text: userText + "\n\n" + languageUnderstandingContext + projectContext + "\n\n" + senderProfileContext + "\n\n" + senderStaffIdentityContext + (repliedProfileContext ? "\n\n" + repliedProfileContext : "") + (mentionedProfilesContext ? "\n\n" + mentionedProfilesContext : "") + (discordMessageContext ? "\n\n" + discordMessageContext : "") + (attachmentContext ? "\n\n" + attachmentContext : "") }, ...imageParts] }
   ];
 
   const systemInstruction = rules.join("\n") +
@@ -1099,10 +1123,37 @@ client.on(Events.MessageCreate, async message => {
 
     if (message.guildId && await handleConversationalModeration(message)) return;
 
-    if (message.guildId && owner(message.author.id) && /^(?:تعال|تعالوا)\s+(?:خاص|الخاص)$/iu.test((message.content || "").trim())) {
-      await message.author.send("أبشر، جيتك بالخاص. كمل كلامك هنا وبفصل محادثة الخاص عن محادثات السيرفرات.").catch(() => null);
-      await message.reply({ content: "رسلت لك بالخاص 👌", allowedMentions: { repliedUser: false } });
-      return;
+    const privateNavigation = parsePrivateNavigationRequest(message.content);
+    const requesterRole = getBotStaffRole(message.author.id, ownerId, botAccess);
+    if (privateNavigation && requesterRole !== "user") {
+      if (privateNavigation.action === "openRequesterDm") {
+        try {
+          await message.author.send("أبشر، فتحت معك الخاص. كمل كلامك هنا وبكمل معك بنفس صلاحية " + requesterRole + ".");
+          if (message.guildId) await message.reply({ content: "جيتك بالخاص 👌", allowedMentions: { repliedUser: false } });
+        } catch {
+          if (message.guildId) await message.reply({ content: "ما قدرت أفتح الخاص. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وقل لي مرة ثانية.", allowedMentions: { repliedUser: false } });
+        }
+        return;
+      }
+      if (privateNavigation.action === "dmStaff") {
+        if (requesterRole !== "owner") {
+          await message.reply({ content: "إرسال رسالة خاصة لعضو آخر من فريق ASTRO متاح للمالك فقط.", allowedMentions: { repliedUser: false } }).catch(() => {});
+          return;
+        }
+        const targetRole = getBotStaffRole(privateNavigation.targetId, ownerId, botAccess);
+        if (!["manager", "admin"].includes(targetRole)) {
+          await message.reply({ content: "الشخص المحدد مو Bot Manager ولا Bot Admin مسجل عندي.", allowedMentions: { repliedUser: false } }).catch(() => {});
+          return;
+        }
+        try {
+          const target = await client.users.fetch(privateNavigation.targetId);
+          await target.send("هلا، علي طلب مني أتواصل معك. أنا ASTRO، تقدر ترد علي هنا ونكمل بالخاص.");
+          await message.reply({ content: "تم، رحت له بالخاص وفتحت المحادثة معه.", allowedMentions: { repliedUser: false } }).catch(() => {});
+        } catch {
+          await message.reply({ content: "ما قدرت أراسله؛ يمكن الخاص عنده مقفل أو ما يقدر يستقبل رسائل.", allowedMentions: { repliedUser: false } }).catch(() => {});
+        }
+        return;
+      }
     }
 
     const selectedChannel = message.guildId ? guildSettings[message.guildId]?.aiChannelId : null;
