@@ -30,18 +30,37 @@ test("redacts credentials from provider logs", () => {
   assert.equal(safeErrorMessage(new Error("api_key=supersecret")), "api_key=[redacted]");
 });
 
-test("sends a non-streaming Ollama chat request and returns its response", async () => {
+test("uses the official Ollama SDK client for non-streaming chat", async () => {
   let request;
+  const client = {
+    chat: async options => {
+      request = options;
+      return { model: "qwen2.5:3b", message: { content: "hello" } };
+    }
+  };
   const result = await generateOllamaChat({
-    baseUrl: "http://127.0.0.1:11434/",
+    baseUrl: "http://ollama.internal:11434/",
     model: "qwen2.5:3b",
     messages: [{ role: "user", content: "hi" }],
-    fetchImpl: async (url, options) => {
-      request = { url, options };
-      return { ok: true, json: async () => ({ model: "qwen2.5:3b", message: { content: "hello" } }) };
-    }
+    client
   });
-  assert.equal(request.url, "http://127.0.0.1:11434/api/chat");
-  assert.equal(JSON.parse(request.options.body).stream, false);
+  assert.deepEqual(request, {
+    model: "qwen2.5:3b",
+    messages: [{ role: "user", content: "hi" }],
+    stream: false
+  });
   assert.equal(result.text, "hello");
+  assert.equal(result.model, "qwen2.5:3b");
+});
+
+test("reports an empty SDK response as a provider failure", async () => {
+  await assert.rejects(
+    generateOllamaChat({
+      baseUrl: "http://ollama.internal:11434",
+      model: "qwen2.5:3b",
+      messages: [],
+      client: { chat: async () => ({ message: { content: " " } }) }
+    }),
+    /empty response/
+  );
 });
