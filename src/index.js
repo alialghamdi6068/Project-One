@@ -1018,8 +1018,7 @@ client.on(Events.MessageCreate, async message => {
     const inAiChannel = Boolean(selectedChannel && message.channelId === selectedChannel);
     const mentioned = message.mentions.has(client.user);
     const ownerDirectMessage = !message.guildId && owner(message.author.id);
-    const hasPendingModeration = pendingModeration.has(message.guildId + ":" + message.author.id) && pendingModeration.get(message.guildId + ":" + message.author.id)?.channelId === message.channelId;
-    if (!inAiChannel && !mentioned && !ownerDirectMessage && !hasPendingModeration) return;
+    if (!inAiChannel && !mentioned && !ownerDirectMessage) return;
 
     if (!allowAiRequest(message.author.id)) {
       await message.reply({
