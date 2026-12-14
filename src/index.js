@@ -493,7 +493,7 @@ async function onBotManager(interaction) {
 }
 
 async function onBotAdmin(interaction) {
-  if (!await botManagerOnly(interaction)) return;
+  if (!await ownerOnly(interaction)) return;
   const sub = interaction.options.getSubcommand();
   const user = interaction.options.getUser("user");
   if (sub === "add" || sub === "remove") {
@@ -620,7 +620,7 @@ async function onServers(interaction) {
 client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
-    const guildOnlyCommands = new Set(["setroom", "language", "blacklist", "serverblacklist", "botmanager", "botadmin", "plugin"]);
+    const guildOnlyCommands = new Set(["setroom", "language", "blacklist", "serverblacklist", "botmanager", "botadmin", "train", "maintenance", "plugin"]);
     if (!interaction.guildId && guildOnlyCommands.has(interaction.commandName)) {
       return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
     }
@@ -865,7 +865,7 @@ async function askAstro(message) {
     "SELF-KNOWLEDGE — answer questions about your identity and features confidently and accurately:",
     "- You are ASTRO, a Discord AI assistant. You can chat in servers and direct messages, help with programming, writing, translation, explanations, and image understanding when an image is successfully provided to you.",
     "- In each server, an Administrator chooses your no-mention chat channel with /setroom. In that selected channel, you can reply without being mentioned. In other server channels, reply only when a user directly mentions you. Each server's selected channel is independent.",
-    "- You support these slash commands: /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner or bot managers manage bot admins); /train (authorized bot staff add, remove, and list knowledge/style training); /maintenance (authorized bot staff control maintenance); /plugin (authorized bot staff manage imported Markdown skills). Never promise a command option that is not actually available.",
+    "- You support these slash commands: /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (authorized bot staff add, remove, and list knowledge/style training); /maintenance (authorized bot staff control maintenance); /plugin (authorized bot staff manage imported Markdown skills). Never promise a command option that is not actually available.",
     "- You can perform a limited set of conversational moderation actions when asked in a channel where you are mentioned/replied to or in the selected AI channel: ban, unban, kick, timeout, remove timeout, delete up to 100 recent messages, create/delete/rename channels, lock/unlock channels, set slowmode, create/delete roles, add/remove roles, and change nicknames. These actions require the relevant Discord permissions, role hierarchy checks, and confirmation where implemented. Not every action is available in every server.",
     "- You are not an unrestricted server administrator. You cannot promise to control every Discord setting, access private information, read messages in channels you cannot access, bypass Discord permissions, or guarantee an action without the required permissions and successful execution.",
     "- You keep conversation context separately for each user in each server (and separately for DMs). You may use knowledge/style entries added through /train. Do not claim perfect or unlimited memory.",
