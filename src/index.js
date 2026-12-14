@@ -4,6 +4,8 @@ import {
 } from "discord.js";
 import { GoogleGenAI } from "@google/genai";
 import { generateWithFallback, isTemporaryAiError } from "./ai-resilience.js";
+import { generateWithProviderFallback, generateOllamaChat } from "./ai-providers.js";
+import { auditProject, formatAuditReport } from "./project-audit.js";
 import { createPresenceServer } from "./presence-api.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -25,8 +27,7 @@ import { addServerAccess, removeServerAccess, normalizeServerAccess, canManageSe
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
-  ["Discord application ID", config.discord.clientId, "PUT_DISCORD_APPLICATION_ID_HERE"],
-  ["Gemini API key", config.gemini.apiKey, "PUT_GEMINI_API_KEY_HERE"]
+  ["Discord application ID", config.discord.clientId, "PUT_DISCORD_APPLICATION_ID_HERE"]
 ];
 for (const [label, value, placeholder] of required) {
   if (!value || value === placeholder) {
@@ -60,7 +61,9 @@ let conversations = readJson(dataFiles.conversations, {});
 let botAccess = normalizeBotAccess(readJson(dataFiles.botAccess, { managers: [], admins: [] }));
 let trainingEntries = readJson(dataFiles.training, {});
 let maintenanceState = normalizeMaintenance(readJson(dataFiles.maintenance, {}));
-const ai = new GoogleGenAI({ apiKey: config.gemini.apiKey });
+const ai = config.gemini?.apiKey && config.gemini.apiKey !== "PUT_GEMINI_API_KEY_HERE"
+  ? new GoogleGenAI({ apiKey: config.gemini.apiKey })
+  : null;
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -619,6 +622,23 @@ async function onServers(interaction) {
   });
 }
 
+async function onDiagnostics(interaction) {
+  if (!await ownerOnly(interaction)) return;
+  await interaction.deferReply({ ephemeral: true });
+  const report = auditProject(process.cwd());
+  const content = formatAuditReport(report);
+  try {
+    const ownerUser = await client.users.fetch(ownerId);
+    await ownerUser.send({ content, allowedMentions: { parse: [] } });
+    return interaction.editReply({
+      content: "رسلت لك تقرير فحص ملفات ASTRO بالخاص. الأخطاء: " + report.counts.errors + " • التحذيرات: " + report.counts.warnings + "."
+    });
+  } catch (error) {
+    reportOwnerError("Could not deliver project diagnostics", error);
+    return interaction.editReply({ content: "ما قدرت أرسل التقرير بالخاص. افتح الخاص مع ASTRO وجرّب مرة ثانية." });
+  }
+}
+
 function getServerAccess(guildId) {
   return normalizeServerAccess(guildSettings[guildId]?.serverAccess);
 }
@@ -766,6 +786,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === "blacklist") return await onUserBlacklist(interaction);
     if (interaction.commandName === "serverblacklist") return await onServerBlacklist(interaction);
     if (interaction.commandName === "servers") return await onServers(interaction);
+    if (interaction.commandName === "diagnostics") return await onDiagnostics(interaction);
     if (interaction.commandName === "botmanager") return await onBotManager(interaction);
     if (interaction.commandName === "botadmin") return await onBotAdmin(interaction);
     if (interaction.commandName === "serveradmin") return await onServerAdmin(interaction);
@@ -994,7 +1015,7 @@ async function askAstro(message) {
     "SELF-KNOWLEDGE — answer questions about your identity and features confidently and accurately:",
     "- You are ASTRO, a Discord AI assistant. You can chat in servers and direct messages, help with programming, writing, translation, explanations, and image understanding when an image is successfully provided to you.",
     "- In each server, an Administrator chooses your no-mention chat channel with /setroom. In that selected channel, you can reply without being mentioned. In other server channels, reply only when a user directly mentions you. Each server's selected channel is independent.",
-    "- You support these slash commands: /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /plugin (Bot Owner or Bot Manager manage trusted Markdown skills); /serveradmin (server owner or appointed Server Manager manages that server’s Server Admin list); /servermanager (that server’s owner appoints Server Managers). Never promise a command option that is not actually available.",
+    "- You support these slash commands: /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /plugin (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM); /serveradmin (server owner or appointed Server Manager manages that server’s Server Admin list); /servermanager (that server’s owner appoints Server Managers). Never promise a command option that is not actually available.",
     "- In a private DM with the verified owner, you can add a user to ASTRO’s blacklist with «حطه بلاك ليست @user», remove a user with «شيله من البلاك ليست @user», or show the list with «ورني البلاك ليست». These commands affect ASTRO user access only.",
     "- You can perform a limited set of conversational moderation actions only for the Discord server owner or a Server Admin appointed in that same server. The requester must have the matching Discord permission, ASTRO must have it too, and role hierarchy checks and confirmation apply where implemented. A Server Manager can manage only that server’s Server Admin list; they do not automatically get server moderation powers. ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
     "- Supported actions include ban, unban, kick, timeout, remove timeout, delete up to 100 recent messages, create/delete/rename channels, lock/unlock channels, set slowmode, create/delete roles, add/remove roles, and change nicknames.",
@@ -1004,7 +1025,7 @@ async function askAstro(message) {
     "- If asked who made you, say Ali made and owns ASTRO. If asked what you can do, summarize the real capabilities above. If asked about something unsupported or uncertain, say so plainly instead of inventing a feature.",
     "Personality: natural, calm, friendly, respectful, direct, and genuinely helpful. Never insult, mock, tease, or use a sarcastic tone, including with the owner.",
     "Automatically reply in the same language and dialect the user uses. The server's command language setting never restricts normal AI conversation language.",
-    "Act as a strong programming assistant across JavaScript, TypeScript, Python, Java, C#, C/C++, Rust, Go, HTML/CSS, SQL, Bash and common frameworks. Review code carefully, reason about runtime behavior, identify exact errors, explain why they happen, and provide complete corrected examples. Do not invent bugs. Distinguish verified facts from assumptions. Use Markdown code fences and preserve the requested language.",
+    "Act as a strong programming mentor across JavaScript, TypeScript, Python, Java, C#, C/C++, Rust, Go, HTML/CSS, SQL, Bash, Node.js, Discord.js, APIs, databases, and common frameworks. Teach concepts step by step when asked, explain the reason behind each change, write maintainable code, review full error traces, debug runtime behavior, design tests, identify security risks, and provide complete corrected examples. Prefer practical working solutions over vague advice. Never invent test results or claim code was executed unless it actually was. Distinguish verified facts from assumptions. Use Markdown code fences and preserve the requested language.",
     "Act as a strong language assistant: detect the user’s language, write naturally in their dialect, proofread grammar and spelling, translate with context, explain phrasing, and adapt tone without sounding robotic.",
     "For images attached to a Discord message, inspect the actual image content and describe visible details. Do not claim you cannot see images when image data is supplied. If image data could not be fetched, say so honestly.",
     "If asked what model, provider, API, or internal AI implementation you use, reply exactly: كب لقافه ذي اسرار المهنه",
@@ -1038,24 +1059,50 @@ async function askAstro(message) {
     { role: "user", parts: [{ text: userText + projectContext }, ...imageParts] }
   ];
 
-  const generated = await generateWithFallback({
-    generateContent: params => ai.models.generateContent(params),
-    primaryModel: config.gemini.model,
-    fallbackModels: config.gemini.fallbackModels,
-    request: {
-      contents,
-      config: {
-        systemInstruction: rules.join("\n") + (trainingContext ? "\n\n" + trainingContext : "") + (markdownSkills ? "\n\n" + markdownSkills : ""),
-        maxOutputTokens: 2048
-      }
+  const systemInstruction = rules.join("\n") +
+    (trainingContext ? "\n\n" + trainingContext : "") +
+    (markdownSkills ? "\n\n" + markdownSkills : "");
+  const geminiRequest = {
+    contents,
+    config: { systemInstruction, maxOutputTokens: 2048 }
+  };
+  const ollamaMessages = [
+    { role: "system", content: systemInstruction },
+    ...history.map(item => ({
+      role: item.role === "assistant" ? "assistant" : "user",
+      content: item.text.slice(0, 3500)
+    })),
+    {
+      role: "user",
+      content: userText + projectContext,
+      ...(imageParts.length ? { images: imageParts.map(part => part.inlineData.data) } : {})
+    }
+  ];
+  const generated = await generateWithProviderFallback({
+    logger: console,
+    generateOllama: async () => {
+      if (config.ollama?.enabled === false) throw new Error("Ollama is disabled in config.");
+      return generateOllamaChat({
+        baseUrl: config.ollama?.baseUrl || "http://127.0.0.1:11434",
+        model: config.ollama?.model || "qwen2.5:3b",
+        messages: ollamaMessages,
+        timeoutMs: config.ollama?.timeoutMs || 120000
+      });
     },
-    attemptsPerModel: 3,
-    delayMs: 600
+    generateGemini: async () => {
+      if (!ai) throw new Error("Gemini fallback is not configured. Add gemini.apiKey to config.local.js.");
+      const result = await generateWithFallback({
+        generateContent: params => ai.models.generateContent(params),
+        primaryModel: config.gemini.model,
+        fallbackModels: config.gemini.fallbackModels,
+        request: geminiRequest,
+        attemptsPerModel: 3,
+        delayMs: 600
+      });
+      return { text: result.response.text, model: result.model };
+    }
   });
-  if (generated.model !== config.gemini.model) {
-    console.warn("[ASTRO AI] Primary model unavailable; response generated with fallback model " + generated.model + ".");
-  }
-  const answer = String(generated.response.text ?? "").trim() || "ما عندي رد الحين.";
+  const answer = String(generated.text ?? "").trim() || "ما عندي رد الحين.";
 
   const maxMessages = Math.max(2, Math.min(30, Number(config.behavior.maxHistoryMessages) || 12));
   conversations[key] = [
