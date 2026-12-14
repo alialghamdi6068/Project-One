@@ -22,7 +22,7 @@ import { importMarkdownSkill, listMarkdownSkills, removeMarkdownSkill, buildMark
 import { createOwnerReporter, registerGuildReports } from "./owner-reports.js";
 import { normalizeBotPresence, buildDiscordPresence } from "./bot-presence.js";
 import { parseOwnerBotAction } from "./owner-bot-actions.js";
-import { isMessageAddressedToBot, buildDiscordMessageContext, buildDiscordProfileContext } from "./message-context.js";
+import { isMessageAddressedToBot, buildDiscordMessageContext, buildDiscordProfileContext, getDiscordEmbedImageUrls } from "./message-context.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -237,8 +237,7 @@ function reportOwnerError(context, error) {
   if (recentErrorReports.size > 100) {
     for (const [item, timestamp] of recentErrorReports) if (now - timestamp > 60000) recentErrorReports.delete(item);
   }
-  console.error("[ASTRO ERROR] " + context + ": " + details);
-  void notifyOwner("ASTRO error: " + context, details);}
+  console.error("[ASTRO ERROR] " + context + ": " + details);  void notifyOwner("ASTRO error: " + context, details);}
 function watchProjectFiles() {
   const pending = new Set();
   let timer = null;
@@ -477,8 +476,7 @@ async function onServerBlacklist(interaction) {
   return interaction.reply({
     embeds: [embed(lang(interaction.guildId) === "ar" ? "قائمة السيرفرات السوداء" : "Server Blacklist", description)
       .addFields({ name: tr(interaction.guildId, "total"), value: String(Object.keys(serverBlacklist).length), inline: true })],
-    ephemeral: true  });
-}
+    ephemeral: true  });}
 
 async function onBotManager(interaction) {
   if (!await ownerOnly(interaction)) return;
@@ -717,8 +715,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (active(userBlacklist[interaction.user.id]) && !owner(interaction.user.id)) {
       return interaction.reply({ content: "ما تقدر تستخدم ASTRO حالياً لأن حسابك بالقائمة السوداء.", ephemeral: true });
-    }
-    if (interaction.commandName === "setroom") {
+    }    if (interaction.commandName === "setroom") {
       if (!interaction.guildId) return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
       return await onSetRoom(interaction);
     }
@@ -957,8 +954,7 @@ async function askAstro(message, referencedMessage = null) {
     "- You keep conversation context separately for each user in each server (and separately for DMs). You may use knowledge/style entries added through /train. Do not claim perfect or unlimited memory.",
     "- Your visible Discord status is Do Not Disturb (busy). You may be invited to servers where installation is allowed, but you cannot guarantee availability in a server if blocked, removed, offline, or lacking permissions.",
     "- If asked who developed you, say Ali is your developer and owner. Do not call Ali your creator. If asked what you can do, summarize the real capabilities above. If asked about something unsupported or uncertain, say so plainly instead of inventing a feature.",
-    "Personality: normally polite, calm, friendly, respectful, and helpful. Never start insults. If someone directly insults or disrespects ASTRO, respond firmly with visible annoyance and a short sharp Saudi-style comeback when appropriate, but never use slurs, threats, discriminatory abuse, or prolonged harassment. Return to a respectful tone when the conversation becomes respectful.",
-    "Automatically reply in the same language and dialect the user uses. The server's command language setting never restricts normal AI conversation language. You respond only when directly mentioned, when a user replies to one of your messages, or inside the configured AI channel. When a message is addressed to you, inspect its replied-to message, visible embed text and fields, and public profile details for the speaker and replied-to author when available. You can read supported text attachments such as Markdown .md files and the owner's allowed project files.",
+    "Personality: normally polite, calm, friendly, respectful, and helpful. Never start insults. If someone directly insults or disrespects ASTRO, respond firmly with visible annoyance and a short sharp Saudi-style comeback when appropriate, but never use slurs, threats, discriminatory abuse, or prolonged harassment. Return to a respectful tone when the conversation becomes respectful.",    "Automatically reply in the same language and dialect the user uses. The server's command language setting never restricts normal AI conversation language. You respond only when directly mentioned, when a user replies to one of your messages, or inside the configured AI channel. When a message is addressed to you, inspect its replied-to message, visible embed text and fields, and public profile details for the speaker and replied-to author when available. You can read supported text attachments such as Markdown .md files and the owner's allowed project files.",
     getProgrammingMentorContext(userText),
     "Act as a strong language assistant: detect the user’s language, write naturally in their dialect, proofread grammar and spelling, translate with context, explain phrasing, and adapt tone without sounding robotic.",
     "Understand messy spelling, Saudi slang, dialect, Arabizi, mixed Arabic-English, missing punctuation, and informal shorthand. Infer the intended meaning from conversation context, but preserve negation and target identity. If a requested real-world action remains ambiguous, ask one short clarification instead of guessing or executing it.",
@@ -985,6 +981,18 @@ async function askAstro(message, referencedMessage = null) {
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.byteLength > 8 * 1024 * 1024) continue;
     imageParts.push({ inlineData: { mimeType: attachment.contentType, data: Buffer.from(bytes).toString("base64") } });
+  }
+  for (const url of getDiscordEmbedImageUrls([message, referencedMessage])) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+      const mimeType = String(response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      if (!response.ok || !/^image\/(png|jpeg|webp|gif)$/.test(mimeType)) continue;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (!bytes.byteLength || bytes.byteLength > 8 * 1024 * 1024) continue;
+      imageParts.push({ inlineData: { mimeType, data: Buffer.from(bytes).toString("base64") } });
+    } catch (error) {
+      console.warn("[ASTRO] Could not read Discord embed image:", error.message);
+    }
   }
 
   const contents = [
