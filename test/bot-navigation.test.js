@@ -21,6 +21,7 @@ test("recognizes global bot owner, managers and admins", () => {
 test("parses private conversation requests in Saudi Arabic", () => {
   assert.deepEqual(parsePrivateNavigationRequest("تعال خاص"), { action: "openRequesterDm" });
   assert.deepEqual(parsePrivateNavigationRequest("يا استرو كلمني بالخاص"), { action: "openRequesterDm" });
+  assert.deepEqual(parsePrivateNavigationRequest("تعال عندي على الخاص"), { action: "openRequesterDm" });
 });
 
 test("only returns a target when a specific Discord user is mentioned", () => {
