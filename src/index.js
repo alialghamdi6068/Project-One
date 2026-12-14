@@ -937,7 +937,7 @@ async function handleConversationalModeration(message) {
   const referencedMessage = message.reference?.messageId
     ? await message.channel.messages.fetch(message.reference.messageId).catch(() => null)
     : null;
-  const addressedToAstro = message.mentions.has(client.user) || referencedMessage?.author?.id === client.user.id;
+  const addressedToAstro = message.mentions.has(client.user) || referencedMessage?.author?.id === client.user.id || message.channelId === guildSettings[message.guildId]?.aiChannelId;
   if (!addressedToAstro) return false;
 
   const action = parseServerAction(message.content, message.channelId, [client.user.id]);
