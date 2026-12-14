@@ -2,8 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse } from "@babel/parser";
 
-const SKIP = new Set(["node_modules", ".git", "data", "coverage", "dist", "build"]);
+const SKIP = new Set(["node_modules", ".git", "data", "astro-data", "coverage", "dist", "build"]);
 const REQUIRED = ["package.json", "config.example.js", "src/index.js", "src/commands.js", "src/training.js"];
+const SOURCE_DIRS = ["src", "plugins", "test"];
+const ROOT_SOURCE_FILES = new Set(["README.md", "package.json", "config.example.js"]);
 
 export function auditProject(root = process.cwd()) {
   const issues = [];
@@ -28,7 +30,7 @@ export function auditProject(root = process.cwd()) {
       return;
     }
     for (const entry of entries) {
-      if (SKIP.has(entry.name) || entry.name === "config.local.js" || entry.name.startsWith(".env")) continue;
+      if (SKIP.has(entry.name) || entry.name === "config.local.js" || entry.name.startsWith(".env") || entry.isSymbolicLink()) continue;
       const absolute = path.join(directory, entry.name);
       if (entry.isDirectory()) { visit(absolute); continue; }
       if (!entry.isFile() || !entry.name.endsWith(".js")) continue;
@@ -53,6 +55,71 @@ export function auditProject(root = process.cwd()) {
     warnings: issues.filter(item => item.severity === "warning").length
   };
   return { issues: issues.slice(0, 80), counts, scannedAt: new Date().toISOString() };
+}
+
+export function buildAuditContext(root = process.cwd(), options = {}) {
+  const maxFiles = Math.max(1, Math.min(60, Number(options.maxFiles) || 32));
+  const maxChars = Math.max(8000, Math.min(90000, Number(options.maxChars) || 62000));
+  const files = [];
+  const skipped = [];
+  const addFile = relative => {
+    if (files.length >= maxFiles) { skipped.push(relative); return; }
+    const absolute = path.join(root, relative);
+    try {
+      const stat = fs.lstatSync(absolute);
+      if (!stat.isFile() || stat.isSymbolicLink()) return;
+      const content = fs.readFileSync(absolute, "utf8");
+      if (content.includes("\u0000")) return;
+      files.push({ path: relative.replace(/\\/g, "/"), content });
+    } catch {}
+  };
+
+  for (const name of ROOT_SOURCE_FILES) {
+    if (fs.existsSync(path.join(root, name))) addFile(name);
+  }
+
+  const walk = (relativeDir, depth = 0) => {
+    if (depth > 8 || files.length >= maxFiles) return;
+    const absoluteDir = path.join(root, relativeDir);
+    let entries = [];
+    try { entries = fs.readdirSync(absoluteDir, { withFileTypes: true }); }
+    catch { return; }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (files.length >= maxFiles) { skipped.push(relativeDir + "/" + entry.name); continue; }
+      if (entry.name.startsWith(".") || SKIP.has(entry.name) || entry.name === "config.local.js" || entry.name.startsWith(".env") || entry.isSymbolicLink()) continue;
+      const relative = relativeDir + "/" + entry.name;
+      if (entry.isDirectory()) walk(relative, depth + 1);
+      else if (entry.isFile() && /\.(?:js|md)$/i.test(entry.name)) addFile(relative);
+    }
+  };
+  for (const directory of SOURCE_DIRS) {
+    if (fs.existsSync(path.join(root, directory))) walk(directory);
+  }
+
+  let remaining = maxChars;
+  const sections = [];
+  for (const file of files) {
+    if (remaining <= 0) { skipped.push(file.path); continue; }
+    const numbered = file.content.split("\n").map((line, index) => String(index + 1).padStart(4, " ") + " | " + line).join("\n");
+    const header = "\n\n===== SOURCE FILE: " + file.path + " =====\n";
+    const allowance = Math.max(0, remaining - header.length - 80);
+    if (!allowance) { skipped.push(file.path); continue; }
+    const body = numbered.length > allowance ? numbered.slice(0, allowance) + "\n[FILE TRUNCATED FOR CONTEXT LIMIT]" : numbered;
+    const section = header + body;
+    sections.push(section);
+    remaining -= section.length;
+    if (numbered.length > allowance) skipped.push(file.path + " (truncated)");
+  }
+
+  return [
+    "[OWNER PROJECT SOURCE REVIEW]",
+    "The following are actual files read from the running project. Line numbers are included. Files under data/, astro-data/, node_modules/, .git/, and local secret config files are excluded.",
+    "Files included: " + sections.length + ". Files omitted or truncated: " + skipped.length + ".",
+    ...sections,
+    skipped.length ? "\n\n[NOT INCLUDED OR TRUNCATED]\n" + skipped.slice(0, 40).join("\n") : "",
+    "\n[END OWNER PROJECT SOURCE REVIEW]"
+  ].join("");
 }
 
 export function formatAuditReport(report) {
