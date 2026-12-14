@@ -918,19 +918,19 @@ async function askAstro(message, referencedMessage = null) {
   const textAttachments = [];
   for (const attachment of [...message.attachments.values()].slice(0, 5)) {
     const filename = String(attachment.name || "").toLowerCase();
-    if (!/\\.(?:md|markdown|txt|json|js|ts|yml|yaml|log|csv)$/.test(filename) || attachment.size > 256 * 1024) continue;
+    if (!/\.(?:md|markdown|txt|json|js|ts|yml|yaml|log|csv)$/.test(filename) || attachment.size > 256 * 1024) continue;
     try {
       const response = await fetch(attachment.url, { signal: AbortSignal.timeout(12000) });
       if (!response.ok) continue;
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (bytes.byteLength > 256 * 1024) continue;
       const content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      textAttachments.push("[ATTACHED TEXT FILE: " + filename + "]\\n" + content.slice(0, 18000) + "\\n[END ATTACHED FILE]");
+      textAttachments.push("[ATTACHED TEXT FILE: " + filename + "]\n" + content.slice(0, 18000) + "\n[END ATTACHED FILE]");
     } catch (error) {
       console.warn("[ASTRO] Could not read text attachment " + filename + ": " + error.message);
     }
   }
-  const attachmentContext = textAttachments.join("\\n\\n");
+  const attachmentContext = textAttachments.join("\n\n");
   const ownerFileRequest = owner(message.author.id) ? parseOwnerFileRequest(userText) : null;
   const projectContext = ownerFileRequest && ownerFileRequest.action !== "delete"
     ? getOwnerProjectContext(ownerFileRequest) : "";
