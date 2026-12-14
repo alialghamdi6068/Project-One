@@ -19,6 +19,7 @@ import { listProjectFiles, readProjectFile } from "./file-manager.js";
 import { addTraining, removeTraining, buildTrainingContext } from "./training.js";
 import { normalizeMaintenance, canUseDuringMaintenance } from "./maintenance.js";
 import { importMarkdownSkill, listMarkdownSkills, removeMarkdownSkill, buildMarkdownSkillContext } from "./markdown-plugins.js";
+import { createOwnerReporter, registerGuildReports } from "./owner-reports.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -208,10 +209,18 @@ async function notifyOwner(title, description) {
       embeds: [embed(title, String(description).slice(0, 3800), 0x8B5CF6)],
       allowedMentions: { parse: [] }
     });
+    return true;
   } catch (error) {
     console.error("Could not send owner report DM:", error.message);
+    return false;
   }
 }
+
+const reportOwnerChange = createOwnerReporter({
+  enabled: config.behavior.ownerReports !== false,
+  notify: notifyOwner
+});
+registerGuildReports(client, reportOwnerChange);
 
 const recentErrorReports = new Map();
 function reportOwnerError(context, error) {
