@@ -26,9 +26,20 @@ export async function generateWithProviderFallback({ generateOllama, generateGem
   }
 }
 
-export async function generateOllamaChat({ baseUrl, model, messages, client }) {
+export function createTimeoutFetch(timeoutMs = 120000, fetchImpl = fetch) {
+  const timeout = Math.max(1000, Math.min(600000, Number(timeoutMs) || 120000));
+  return (input, init = {}) => {
+    const timeoutSignal = AbortSignal.timeout(timeout);
+    const signal = init.signal
+      ? AbortSignal.any([init.signal, timeoutSignal])
+      : timeoutSignal;
+    return fetchImpl(input, { ...init, signal });
+  };
+}
+
+export async function generateOllamaChat({ baseUrl, model, messages, timeoutMs = 120000, client }) {
   const host = String(baseUrl || "http://127.0.0.1:11434").replace(/\/+$/, "");
-  const ollama = client || new Ollama({ host });
+  const ollama = client || new Ollama({ host, fetch: createTimeoutFetch(timeoutMs) });
   const response = await ollama.chat({
     model,
     messages,
