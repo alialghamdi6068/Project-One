@@ -35,6 +35,12 @@ test("only returns a target when a specific Discord user is mentioned", () => {
     action: "dmStaff", targetId: manager
   });
   assert.equal(parsePrivateNavigationRequest("روح عند واحد منهم خاص"), null);
+  assert.deepEqual(parsePrivateNavigationRequest("روح لخاص مورق قوله الله يزوجك"), {
+    action: "dmStaff", targetName: "مورق", messageText: "الله يزوجك"
+  });
+  assert.deepEqual(parsePrivateNavigationRequest("روح عند <@" + manager + "> خاص قوله الله يزوجك"), {
+    action: "dmStaff", targetId: manager, messageText: "الله يزوجك"
+  });
 });
 
 test("builds accurate role context for Gemini", () => {
