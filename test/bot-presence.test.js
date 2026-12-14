@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import{normalizeBotPresence,buildDiscordPresence}from"../src/bot-presence.js";
+test("defaults to Watching on the bot account",()=>{assert.deepEqual(normalizeBotPresence({}),{enabled:true,status:"dnd",type:"Watching",text:"ASTRO • AI Assistant"});assert.deepEqual(buildDiscordPresence({type:"Watching",text:"Minecraft PvP",status:"online"}),{status:"online",activities:[{name:"Minecraft PvP",type:3}]});});
+test("accepts custom activity and status",()=>{const p=normalizeBotPresence({type:"Listening",text:"My status",status:"idle"});assert.equal(p.type,"Listening");assert.equal(p.text,"My status");assert.equal(p.status,"idle");});
+test("validates values and caps text",()=>{const p=normalizeBotPresence({type:"bad",status:"bad",text:"x".repeat(200)});assert.equal(p.type,"Watching");assert.equal(p.status,"dnd");assert.equal(p.text.length,128);});
+test("clears activity",()=>{assert.deepEqual(buildDiscordPresence({enabled:false,status:"dnd",type:"Watching",text:"hidden"}),{status:"dnd",activities:[]});});
