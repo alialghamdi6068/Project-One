@@ -29,6 +29,15 @@ Commands:
 
 The Bot Owner is protected from being added to the user blacklist. Bot staff management commands are server-only; `/servers` remains available to the Bot Owner in DMs.
 
+## Owner private controls
+
+Only the verified Bot Owner can send these natural-language commands to ASTRO in a direct message:
+- `حطه بلاك ليست @user` — permanently block that user from using ASTRO.
+- `شيله من البلاك ليست @user` — remove that user from the blacklist.
+- `ورني البلاك ليست` — show the current user blacklist.
+
+These private commands affect ASTRO's user blacklist only; they do not grant server-management permissions.
+
 ## Plugins
 
 ASTRO automatically discovers top-level `.js` files in `plugins/` at startup. Each file exports a default plugin object with `name`, `version`, `description`, and `setup(api)`. Plugins can subscribe to Discord.js events and register slash commands without editing core files. Run `npm run deploy` after adding or changing plugin slash commands, then restart ASTRO. See [plugins/README.md](plugins/README.md) and the working [astrohello example](plugins/astrohello.js).
