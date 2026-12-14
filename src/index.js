@@ -1127,39 +1127,32 @@ client.on(Events.MessageCreate, async message => {
 
     const privateNavigation = parsePrivateNavigationRequest(message.content);
     const requesterRole = getBotStaffRole(message.author.id, ownerId, botAccess);
-    if (privateNavigation && requesterRole !== "user") {
-      if (privateNavigation.action === "openRequesterDm") {
-        try {
-          if (message.guildId) {
-            await message.author.send("أبشر، فتحت معك الخاص. كمل كلامك هنا وبكمل معك بنفس صلاحية " + requesterRole + ".");
-            await message.reply({ content: "جيتك بالخاص 👌", allowedMentions: { repliedUser: false } });
-          } else {
-            await message.reply("حنا بالفعل بالخاص، كمل وش تبي وأنا معك.");
-          }
-        } catch {
-          if (message.guildId) await message.reply({ content: "ما قدرت أفتح الخاص. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وقل لي مرة ثانية.", allowedMentions: { repliedUser: false } });
+    if (privateNavigation?.action === "openRequesterDm") {
+      try {
+        if (message.guildId) {
+          await message.author.send("هلا! أنا ASTRO، فتحت معك الخاص. وش تبي؟");
+          await message.reply({ content: "أرسلت لك بالخاص 👌", allowedMentions: { repliedUser: false } });
+        } else {
+          await message.reply("حنا بالفعل بالخاص، كمل وش تبي وأنا معك.");
         }
+      } catch {
+        if (message.guildId) await message.reply({ content: "ما قدرت أرسل لك بالخاص؛ تأكد إن استقبال الرسائل الخاصة من أعضاء السيرفر مفتوح.", allowedMentions: { repliedUser: false } });
+      }
+      return;
+    }
+    if (privateNavigation?.action === "dmStaff") {
+      if (!["owner", "manager"].includes(requesterRole)) {
+        await message.reply({ content: "طلب مراسلة شخص ثاني بالخاص يحتاج صلاحية Bot Manager أو Bot Owner.", allowedMentions: { repliedUser: false } }).catch(() => {});
         return;
       }
-      if (privateNavigation.action === "dmStaff") {
-        if (requesterRole !== "owner") {
-          await message.reply({ content: "إرسال رسالة خاصة لعضو آخر من فريق ASTRO متاح للمالك فقط.", allowedMentions: { repliedUser: false } }).catch(() => {});
-          return;
-        }
-        const targetRole = getBotStaffRole(privateNavigation.targetId, ownerId, botAccess);
-        if (!["manager", "admin"].includes(targetRole)) {
-          await message.reply({ content: "الشخص المحدد مو Bot Manager ولا Bot Admin مسجل عندي.", allowedMentions: { repliedUser: false } }).catch(() => {});
-          return;
-        }
-        try {
-          const target = await client.users.fetch(privateNavigation.targetId);
-          await target.send("هلا، علي طلب مني أتواصل معك. أنا ASTRO، تقدر ترد علي هنا ونكمل بالخاص.");
-          await message.reply({ content: "تم، رحت له بالخاص وفتحت المحادثة معه.", allowedMentions: { repliedUser: false } }).catch(() => {});
-        } catch {
-          await message.reply({ content: "ما قدرت أراسله؛ يمكن الخاص عنده مقفل أو ما يقدر يستقبل رسائل.", allowedMentions: { repliedUser: false } }).catch(() => {});
-        }
-        return;
+      try {
+        const target = await client.users.fetch(privateNavigation.targetId);
+        await target.send("هلا، " + (requesterRole === "owner" ? "علي" : "أحد مدراء ASTRO") + " طلب مني أتواصل معك. أنا ASTRO، تقدر ترد علي هنا ونكمل بالخاص.");
+        await message.reply({ content: "تم، أرسلت له بالخاص وفتحت المحادثة معه.", allowedMentions: { repliedUser: false } }).catch(() => {});
+      } catch {
+        await message.reply({ content: "ما قدرت أراسله؛ يمكن الخاص عنده مقفل أو ما يقدر يستقبل رسائل.", allowedMentions: { repliedUser: false } }).catch(() => {});
       }
+      return;
     }
 
     const selectedChannel = message.guildId ? guildSettings[message.guildId]?.aiChannelId : null;
