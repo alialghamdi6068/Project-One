@@ -904,10 +904,17 @@ async function askAstro(message, referencedMessage = null) {
         item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string"
       ).slice(-Math.max(2, Math.min(60, Number(config.behavior.maxHistoryMessages) || 12)) * 2)
     : [];
-  const userText = (message.content || (message.attachments.size ? "Please inspect the attached file(s) or image(s)." : "")).replace(/<@!?\\d+>/g, "").trim().slice(0, 2500);
+  const userText = (message.content || (message.attachments.size ? "Please inspect the attached file(s) or image(s)." : "")).replace(/<@!?\d+>/g, "").trim().slice(0, 2500);
   const senderUser = await client.users.fetch(message.author.id).catch(() => message.author);
   const senderMember = message.guildId ? await message.guild.members.fetch(message.author.id).catch(() => message.member) : null;
   const senderProfileContext = buildDiscordProfileContext({ user: senderUser, member: senderMember, label: "the current message author" });
+  const mentionedProfileSections = [];
+  for (const mentionedUser of [...message.mentions.users.values()].filter(user => user.id !== client.user.id && user.id !== message.author.id).slice(0, 3)) {
+    const fullUser = await client.users.fetch(mentionedUser.id).catch(() => mentionedUser);
+    const mentionedMember = message.guildId ? await message.guild.members.fetch(mentionedUser.id).catch(() => null) : null;
+    mentionedProfileSections.push(buildDiscordProfileContext({ user: fullUser, member: mentionedMember, label: "a user explicitly mentioned in the current message" }));
+  }
+  const mentionedProfilesContext = mentionedProfileSections.filter(Boolean).join("\\n\\n");
   let repliedProfileContext = "";
   if (referencedMessage?.author?.id && !referencedMessage.author.bot) {
     const repliedUser = await client.users.fetch(referencedMessage.author.id).catch(() => referencedMessage.author);
@@ -983,7 +990,7 @@ async function askAstro(message, referencedMessage = null) {
       role: item.role === "assistant" ? "model" : "user",
       parts: [{ text: item.text.slice(0, 3500) }]
     })),
-    { role: "user", parts: [{ text: userText + projectContext + "\n\n" + senderProfileContext + (repliedProfileContext ? "\n\n" + repliedProfileContext : "") + (discordMessageContext ? "\n\n" + discordMessageContext : "") + (attachmentContext ? "\n\n" + attachmentContext : "") }, ...imageParts] }
+    { role: "user", parts: [{ text: userText + projectContext + "\n\n" + senderProfileContext + (repliedProfileContext ? "\n\n" + repliedProfileContext : "") + (mentionedProfilesContext ? "\n\n" + mentionedProfilesContext : "") + (discordMessageContext ? "\n\n" + discordMessageContext : "") + (attachmentContext ? "\n\n" + attachmentContext : "") }, ...imageParts] }
   ];
 
   const systemInstruction = rules.join("\n") +
