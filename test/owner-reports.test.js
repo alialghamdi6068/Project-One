@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { Events } from "discord.js";
 import { createOwnerReporter, registerGuildReports } from "../src/owner-reports.js";
 
 test("owner reporter forwards event title and description when enabled", async () => {
@@ -41,10 +40,10 @@ test("guild event reports include server, channel, member, and ban metadata", ()
   registerGuildReports(client, async (title, description) => sent.push({ title, description }));
 
   const guild = { id: "12345678901234567", name: "VoidFlame", available: true };
-  client.emit(Events.GuildCreate, guild);
-  client.emit(Events.ChannelCreate, { guild, id: "22345678901234567", name: "general" });
-  client.emit(Events.GuildMemberAdd, { guild, user: { id: "32345678901234567", tag: "Player#0001" } });
-  client.emit(Events.GuildBanAdd, { guild, user: { id: "42345678901234567", tag: "BadActor#0001" } });
+  client.emit("guildCreate", guild);
+  client.emit("channelCreate", { guild, id: "22345678901234567", name: "general" });
+  client.emit("guildMemberAdd", { guild, user: { id: "32345678901234567", tag: "Player#0001" } });
+  client.emit("guildBanAdd", { guild, user: { id: "42345678901234567", tag: "BadActor#0001" } });
 
   assert.equal(sent.length, 4);
   assert.match(sent[0].description, /VoidFlame/);
