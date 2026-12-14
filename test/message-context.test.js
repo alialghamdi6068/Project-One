@@ -22,7 +22,7 @@ test("serializes embed titles, descriptions, fields, footer and author as readab
   assert.match(text, /Be kind/);
   assert.match(text, /Spam: Not allowed/);
   assert.match(text, /Server rules/);
-  assert.match(text, /https:\\/\\/cdn\\.example\\/image\\.png/);
+  assert.ok(text.includes("https://cdn.example/image.png"));
 });
 
 test("builds public Discord profile context without exposing private account data", () => {
