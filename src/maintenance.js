@@ -5,8 +5,8 @@ export function normalizeMaintenance(value = {}) {
   };
 }
 
-export function canUseDuringMaintenance(state, userId, ownerId, managers = []) {
+export function canUseDuringMaintenance(state, userId, ownerId, managers = [], admins = []) {
   if (!normalizeMaintenance(state).enabled) return true;
   const id = String(userId ?? "");
-  return id === String(ownerId) || managers.map(String).includes(id);
+  return id === String(ownerId) || managers.map(String).includes(id) || admins.map(String).includes(id);
 }
