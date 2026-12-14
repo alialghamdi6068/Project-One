@@ -66,7 +66,7 @@ export const commandDefinitions = [
     c.addSubcommand(s => s.setName("add").setDescription("Add or update a training entry")
       .addStringOption(o => o.setName("name").setDescription("Training title").setRequired(true).setMaxLength(80))
       .addStringOption(o => o.setName("category").setDescription("Knowledge or response style").setRequired(true)
-        .addChoices({ name: "Knowledge", value: "knowledge" }, { name: "Style", value: "style" }))
+        .addChoices({ name: "Knowledge", value: "knowledge" }, { name: "Programming", value: "programming" }, { name: "Style", value: "style" }))
       .addStringOption(o => o.setName("content").setDescription("Paste training text (up to 4,000 characters)").setRequired(false).setMaxLength(4000))
       .addAttachmentOption(o => o.setName("file").setDescription("Upload a UTF-8 .txt or .md file for long training").setRequired(false))
       .addUserOption(o => o.setName("user").setDescription("Optional: apply this style only to one user").setRequired(false)));
