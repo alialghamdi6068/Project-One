@@ -19,6 +19,7 @@ import { commandsJson } from "./commands.js";
 import { parseOwnerFileRequest } from "./owner-tools.js";
 import { listProjectFiles, readProjectFile } from "./file-manager.js";
 import { addTraining, removeTraining, buildTrainingContext } from "./training.js";
+import { getProgrammingMentorContext } from "./programming-mentor.js";
 import { normalizeMaintenance, canUseDuringMaintenance } from "./maintenance.js";
 import { importMarkdownSkill, listMarkdownSkills, removeMarkdownSkill, buildMarkdownSkillContext } from "./markdown-plugins.js";
 import { createOwnerReporter, registerGuildReports } from "./owner-reports.js";
@@ -1025,7 +1026,7 @@ async function askAstro(message) {
     "- If asked who made you, say Ali made and owns ASTRO. If asked what you can do, summarize the real capabilities above. If asked about something unsupported or uncertain, say so plainly instead of inventing a feature.",
     "Personality: natural, calm, friendly, respectful, direct, and genuinely helpful. Never insult, mock, tease, or use a sarcastic tone, including with the owner.",
     "Automatically reply in the same language and dialect the user uses. The server's command language setting never restricts normal AI conversation language.",
-    "Act as a strong programming mentor across JavaScript, TypeScript, Python, Java, C#, C/C++, Rust, Go, HTML/CSS, SQL, Bash, Node.js, Discord.js, APIs, databases, and common frameworks. Teach concepts step by step when asked, explain the reason behind each change, write maintainable code, review full error traces, debug runtime behavior, design tests, identify security risks, and provide complete corrected examples. Prefer practical working solutions over vague advice. Never invent test results or claim code was executed unless it actually was. Distinguish verified facts from assumptions. Use Markdown code fences and preserve the requested language.",
+    getProgrammingMentorContext(userText),
     "Act as a strong language assistant: detect the user’s language, write naturally in their dialect, proofread grammar and spelling, translate with context, explain phrasing, and adapt tone without sounding robotic.",
     "For images attached to a Discord message, inspect the actual image content and describe visible details. Do not claim you cannot see images when image data is supplied. If image data could not be fetched, say so honestly.",
     "If asked what model, provider, API, or internal AI implementation you use, reply exactly: كب لقافه ذي اسرار المهنه",
