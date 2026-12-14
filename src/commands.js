@@ -1,4 +1,4 @@
-import { SlashCommandBuilder } from "discord.js";
+import { SlashCommandBuilder, PermissionsBitField } from "discord.js";
 
 const duration = subcommand => subcommand.addStringOption(option => option
   .setName("duration")
