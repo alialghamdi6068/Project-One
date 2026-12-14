@@ -37,9 +37,9 @@ export function createTimeoutFetch(timeoutMs = 120000, fetchImpl = fetch) {
   };
 }
 
-export async function generateOllamaChat({ baseUrl, model, messages, timeoutMs = 120000, client }) {
+export async function generateOllamaChat({ baseUrl, model, messages, timeoutMs = 120000, client, fetchImpl = fetch }) {
   const host = String(baseUrl || "http://127.0.0.1:11434").replace(/\/+$/, "");
-  const ollama = client || new Ollama({ host, fetch: createTimeoutFetch(timeoutMs) });
+  const ollama = client || new Ollama({ host, fetch: createTimeoutFetch(timeoutMs, fetchImpl) });
   const response = await ollama.chat({
     model,
     messages,
