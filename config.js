@@ -26,8 +26,6 @@ function applyEnvironmentConfig(config, env = process.env) {
     ASTRO_DISCORD_CLIENT_ID: ["discord", "clientId"],
     ASTRO_GEMINI_API_KEY: ["gemini", "apiKey"],
     ASTRO_GEMINI_MODEL: ["gemini", "model"],
-    ASTRO_OLLAMA_BASE_URL: ["ollama", "baseUrl"],
-    ASTRO_OLLAMA_MODEL: ["ollama", "model"],
     ASTRO_PRESENCE_STATUS: ["presence", "status"],
     ASTRO_PRESENCE_TYPE: ["presence", "type"],
     ASTRO_PRESENCE_TEXT: ["presence", "text"]
@@ -39,7 +37,6 @@ function applyEnvironmentConfig(config, env = process.env) {
   }
 
   const booleanVariables = {
-    ASTRO_OLLAMA_ENABLED: ["ollama", "enabled"],
     ASTRO_PRESENCE_ENABLED: ["presence", "enabled"],
     ASTRO_BEHAVIOR_OWNER_REPORTS: ["behavior", "ownerReports"]
   };
@@ -52,7 +49,6 @@ function applyEnvironmentConfig(config, env = process.env) {
   }
 
   const numberVariables = {
-    ASTRO_OLLAMA_TIMEOUT_MS: ["ollama", "timeoutMs"],
     ASTRO_BEHAVIOR_MAX_HISTORY_MESSAGES: ["behavior", "maxHistoryMessages"],
     ASTRO_BEHAVIOR_AI_RATE_LIMIT_WINDOW_MS: ["behavior", "aiRateLimitWindowMs"],
     ASTRO_BEHAVIOR_AI_RATE_LIMIT_MAX_REQUESTS: ["behavior", "aiRateLimitMaxRequests"]
