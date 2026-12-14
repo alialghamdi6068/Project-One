@@ -23,9 +23,11 @@ export function parseOwnerFileRequest(content) {
   }
 
   const auditIntent =
-    /\b(?:audit|review|inspect|analy[sz]e|diagnose|report|check)\b/iu.test(text) ||
-    /(?:راجع|افحص|افحصلي|شيك|شيكلي|حلل|دقق|افحص|سوي فحص|سو فحص)/iu.test(text) ||
-    /(?:تقرير|فحص شامل|مراجعة شاملة|تحليل شامل).{0,55}(?:مشروع|كود|ملفات|برنامج|بوت|مشاكل|اخطاء|عيوب|كامل|شامل)?/iu.test(text) ||
+    /\b(?:audit|review|inspect|analy[sz]e|diagnose)\b/iu.test(text) ||
+    /\b(?:report|check)\b.{0,50}\b(?:project|code|files|repo|bugs|issues|errors)\b/iu.test(text) ||
+    /(?:راجع|افحص|افحصلي|شيك|شيكلي|حلل|دقق).{0,25}(?:مشروع|الكود|ملفات|بوت|كودك|مشروعك)/iu.test(text) ||
+    /(?:تقرير شامل|فحص شامل|مراجعة شاملة|تحليل شامل)/iu.test(text) ||
+    /تقرير.{0,55}(?:مشروع|كود|ملفات|برنامج|بوت|مشاكل|اخطاء|عيوب)/iu.test(text) ||
     /(?:وش|ايش|عطني|اعطني|طلع|ورني|قل لي|قولي).{0,55}(?:مشاكل|مشكلة|اخطاء|عيوب|bugs|issues)/iu.test(text) ||
     /(?:مشاكل|اخطاء|عيوب).{0,55}(?:مشروع|كود|ملفات|بوت|فيه|عنده)/iu.test(text) ||
     /(?:مشروعك|المشروع|الكود|ملفاتك).{0,45}(?:فيه|وش|مشاكل|اخطاء|عيوب)/iu.test(text);
