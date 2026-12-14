@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isMessageAddressedToBot, serializeDiscordEmbed, buildDiscordProfileContext } from "../src/message-context.js";
+import { isMessageAddressedToBot, serializeDiscordEmbed, buildDiscordProfileContext, getDiscordEmbedImageUrls } from "../src/message-context.js";
 
 test("recognizes only direct mentions, replies to ASTRO, and the configured AI channel", () => {
   assert.equal(isMessageAddressedToBot({ mentionsBot: true }), true);
@@ -50,4 +50,17 @@ test("includes the replied-to message text and its embed content", async () => {
   assert.match(text, /What does this announcement mean/);
   assert.match(text, /Maintenance tonight/);
   assert.match(text, /Time: 9 PM/);
+});
+
+test("only exposes HTTPS image URLs hosted by Discord CDN", () => {
+  const urls = getDiscordEmbedImageUrls([
+    { embeds: [
+      { image: { url: "https://cdn.discordapp.com/attachments/1/2/photo.png" } },
+      { thumbnail: { url: "https://media.discordapp.net/attachments/1/2/thumb.webp" } },
+      { image: { url: "http://cdn.discordapp.com/insecure.png" } },
+      { image: { url: "https://example.com/external.png" } }
+    ] }
+  ]);
+  assert.equal(urls.length, 2);
+  assert.ok(urls.every(url => url.startsWith("https://")));
 });
