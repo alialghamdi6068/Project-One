@@ -1146,10 +1146,36 @@ client.on(Events.MessageCreate, async message => {
         return;
       }
       try {
-        const target = await client.users.fetch(privateNavigation.targetId);
-        await target.send("هلا، " + (requesterRole === "owner" ? "علي" : "أحد مدراء ASTRO") + " طلب مني أتواصل معك. أنا ASTRO، تقدر ترد علي هنا ونكمل بالخاص.");
-        await message.reply({ content: "تم، أرسلت له بالخاص وفتحت المحادثة معه.", allowedMentions: { repliedUser: false } }).catch(() => {});
-      } catch {
+        let targetId = privateNavigation.targetId ?? null;
+        if (!targetId && privateNavigation.targetName && message.guild) {
+          const members = await message.guild.members.search({ query: privateNavigation.targetName, limit: 10 });
+          const needle = privateNavigation.targetName.toLocaleLowerCase();
+          const matches = [...members.values()].filter(member =>
+            [member.user.username, member.user.globalName, member.displayName]
+              .filter(Boolean).some(value => value.toLocaleLowerCase() === needle)
+          );
+          if (matches.length !== 1) {
+            await message.reply({
+              content: matches.length > 1
+                ? "لقيت أكثر من شخص بنفس الاسم؛ منشن الشخص المقصود عشان ما أرسل لواحد غلط."
+                : "ما لقيت الشخص ذا بالسيرفر؛ منشنه أو أرسل آيديه.",
+              allowedMentions: { repliedUser: false }
+            }).catch(() => {});
+            return;
+          }
+          targetId = matches[0].id;
+        }
+        if (!targetId) {
+          await message.reply({ content: "منشن الشخص أو أرسل آيديه عشان أحدده بشكل صحيح.", allowedMentions: { repliedUser: false } });
+          return;
+        }
+        const target = await client.users.fetch(targetId);
+        const outgoing = privateNavigation.messageText ||
+          "هلا، " + (requesterRole === "owner" ? "علي" : "أحد مدراء ASTRO") + " طلب مني أتواصل معك. أنا ASTRO، تقدر ترد علي هنا ونكمل بالخاص.";
+        await target.send({ content: outgoing, allowedMentions: { parse: [] } });
+        await message.reply({ content: "تم، أرسلت له رسالتك بالخاص 👌", allowedMentions: { repliedUser: false } }).catch(() => {});
+      } catch (error) {
+        console.warn("[ASTRO] Could not send requested private message:", error.message);
         await message.reply({ content: "ما قدرت أراسله؛ يمكن الخاص عنده مقفل أو ما يقدر يستقبل رسائل.", allowedMentions: { repliedUser: false } }).catch(() => {});
       }
       return;
