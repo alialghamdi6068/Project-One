@@ -64,7 +64,8 @@ export function readProjectFile(relativePath, maxBytes = 60000) {
 
 function backupPath(fullPath) {
   const relative = path.relative(ROOT, fullPath);
-  const destination = path.join(ROOT, "data", "file-backups", Date.now() + "-" + randomUUID(), relative);
+  const persistentDataDir = path.resolve(process.env.ASTRO_DATA_DIR || path.join(ROOT, "data"));
+  const destination = path.join(persistentDataDir, "file-backups", Date.now() + "-" + randomUUID(), relative);
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   return destination;
 }
