@@ -17,7 +17,7 @@ export function parseOwnerFileRequest(content) {
   if (!text) return null;
 
   if (
-    /^(?:(?:اعرض|استعرض|ورني|طلع|عطني|هات|قائمة)\s+(?:كل\s+)?(?:ملفات(?:\s+المشروع)?|هيكل المشروع|شجرة الملفات)|(?:list|show)\s+(?:all\s+)?(?:project\s+)?files)$/iu.test(text) ||
+    /^(?:(?:اعرض|استعرض|ورني|طلع|عطني|هات|قائمة)\s+(?:لي\s+)?(?:كل\s+)?(?:ملفات(?:\s+المشروع)?|هيكل المشروع|شجرة الملفات)|(?:list|show)\s+(?:all\s+)?(?:project\s+)?files)$/iu.test(text) ||
     /(?:وش|ايش)\s+(?:ملفات|هيكل)\s+(?:مشروعك|المشروع)/iu.test(text)
   ) {
     return { action: "list" };
