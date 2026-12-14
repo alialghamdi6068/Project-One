@@ -1,6 +1,6 @@
 import {
   Client, GatewayIntentBits, Partials, Events,
-  PermissionsBitField, ChannelType, EmbedBuilder
+  PermissionsBitField, ChannelType, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle
 } from "discord.js";
 import { GoogleGenAI } from "@google/genai";
 import { generateWithFallback, isTemporaryAiError } from "./ai-resilience.js";
@@ -22,6 +22,7 @@ import { importMarkdownSkill, listMarkdownSkills, removeMarkdownSkill, buildMark
 import { createOwnerReporter, registerGuildReports } from "./owner-reports.js";
 import { normalizeBotPresence, buildDiscordPresence } from "./bot-presence.js";
 import { parseOwnerBotAction } from "./owner-bot-actions.js";
+import { isMessageAddressedToBot, buildDiscordMessageContext, buildDiscordProfileContext } from "./message-context.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -237,8 +238,7 @@ function reportOwnerError(context, error) {
     for (const [item, timestamp] of recentErrorReports) if (now - timestamp > 60000) recentErrorReports.delete(item);
   }
   console.error("[ASTRO ERROR] " + context + ": " + details);
-  void notifyOwner("ASTRO error: " + context, details);
-}
+  void notifyOwner("ASTRO error: " + context, details);}
 function watchProjectFiles() {
   const pending = new Set();
   let timer = null;
@@ -477,8 +477,7 @@ async function onServerBlacklist(interaction) {
   return interaction.reply({
     embeds: [embed(lang(interaction.guildId) === "ar" ? "قائمة السيرفرات السوداء" : "Server Blacklist", description)
       .addFields({ name: tr(interaction.guildId, "total"), value: String(Object.keys(serverBlacklist).length), inline: true })],
-    ephemeral: true
-  });
+    ephemeral: true  });
 }
 
 async function onBotManager(interaction) {
@@ -588,7 +587,7 @@ async function onMaintenance(interaction) {
   });
 }
 
-async function onMarkdownPlugin(interaction) {
+async function onMarkdownSkills(interaction) {
   if (!await botManagerOnly(interaction)) return;
   const sub = interaction.options.getSubcommand();
   if (sub === "add") {
@@ -603,6 +602,18 @@ async function onMarkdownPlugin(interaction) {
   const skills = await listMarkdownSkills();
   return interaction.reply({
     content: skills.length ? skills.map(x => "**" + x.name + "** — " + x.description).join("\n").slice(0, 1800) : "ما فيه مهارات Markdown مستوردة.",
+    ephemeral: true
+  });
+}
+
+async function onInvite(interaction) {
+  const permissions = PermissionsBitField.Flags.Administrator.toString();
+  const url = "https://discord.com/oauth2/authorize?client_id=" + encodeURIComponent(config.discord.clientId) +
+    "&permissions=" + permissions + "&integration_type=0&scope=bot%20applications.commands";
+  const button = new ButtonBuilder().setLabel("Add ASTRO to a server").setStyle(ButtonStyle.Link).setURL(url);
+  return interaction.reply({
+    content: "Use the button below to invite ASTRO. Discord will ask you to choose a server where you have Manage Server permission. The link requests Administrator so ASTRO can use the full set of server-management features; review the permissions in Discord before authorizing.",
+    components: [new ActionRowBuilder().addComponents(button)],
     ephemeral: true
   });
 }
@@ -693,7 +704,7 @@ async function handleOwnerPrivateCommand(message) {
 client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
-    const guildOnlyCommands = new Set(["setroom", "language", "blacklist", "serverblacklist", "botmanager", "botadmin", "train", "maintenance", "plugin"]);
+    const guildOnlyCommands = new Set(["setroom", "language", "blacklist", "serverblacklist", "botmanager", "botadmin", "train", "maintenance", "skills"]);
     if (!interaction.guildId && guildOnlyCommands.has(interaction.commandName)) {
       return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
     }
@@ -717,13 +728,13 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.commandName === "blacklist") return await onUserBlacklist(interaction);
     if (interaction.commandName === "serverblacklist") return await onServerBlacklist(interaction);
-    if (interaction.commandName === "servers") return await onServers(interaction);
-    if (interaction.commandName === "diagnostics") return await onDiagnostics(interaction);
+    if (interaction.commandName === "invite") return await onInvite(interaction);
+    if (interaction.commandName === "servers") return await onServers(interaction);    if (interaction.commandName === "diagnostics") return await onDiagnostics(interaction);
     if (interaction.commandName === "presence") return await onBotPresence(interaction);
     if (interaction.commandName === "botmanager") return await onBotManager(interaction);
     if (interaction.commandName === "botadmin") return await onBotAdmin(interaction);
     if (interaction.commandName === "train") return await onTrain(interaction);
-    if (interaction.commandName === "plugin") return await onMarkdownPlugin(interaction);
+    if (interaction.commandName === "skills") return await onMarkdownSkills(interaction);
     if (interaction.commandName === "maintenance") return await onMaintenance(interaction);
     if (await pluginRegistry.dispatchCommand(interaction)) return;
   } catch (error) {
@@ -886,14 +897,40 @@ async function handleConversationalModeration(message) {
   return true;
 }
 
-async function askAstro(message) {
+async function askAstro(message, referencedMessage = null) {
   const key = (message.guildId ?? "dm") + ":" + message.author.id;
   const history = Array.isArray(conversations[key])
     ? conversations[key].filter(item =>
         item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string"
       ).slice(-Math.max(2, Math.min(60, Number(config.behavior.maxHistoryMessages) || 12)) * 2)
     : [];
-  const userText = (message.content || (message.attachments.size ? "Please inspect the attached image(s)." : "")).replace(/<@!?\d+>/g, "").trim().slice(0, 2500);
+  const userText = (message.content || (message.attachments.size ? "Please inspect the attached file(s) or image(s)." : "")).replace(/<@!?\\d+>/g, "").trim().slice(0, 2500);
+  const senderUser = await client.users.fetch(message.author.id).catch(() => message.author);
+  const senderMember = message.guildId ? await message.guild.members.fetch(message.author.id).catch(() => message.member) : null;
+  const senderProfileContext = buildDiscordProfileContext({ user: senderUser, member: senderMember, label: "the current message author" });
+  let repliedProfileContext = "";
+  if (referencedMessage?.author?.id && !referencedMessage.author.bot) {
+    const repliedUser = await client.users.fetch(referencedMessage.author.id).catch(() => referencedMessage.author);
+    const repliedMember = message.guildId ? await message.guild.members.fetch(referencedMessage.author.id).catch(() => null) : null;
+    repliedProfileContext = buildDiscordProfileContext({ user: repliedUser, member: repliedMember, label: "the author of the message being replied to" });
+  }
+  const discordMessageContext = buildDiscordMessageContext({ message, referencedMessage });
+  const textAttachments = [];
+  for (const attachment of [...message.attachments.values()].slice(0, 5)) {
+    const filename = String(attachment.name || "").toLowerCase();
+    if (!/\\.(?:md|markdown|txt|json|js|ts|yml|yaml|log|csv)$/.test(filename) || attachment.size > 256 * 1024) continue;
+    try {
+      const response = await fetch(attachment.url, { signal: AbortSignal.timeout(12000) });
+      if (!response.ok) continue;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 256 * 1024) continue;
+      const content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      textAttachments.push("[ATTACHED TEXT FILE: " + filename + "]\\n" + content.slice(0, 18000) + "\\n[END ATTACHED FILE]");
+    } catch (error) {
+      console.warn("[ASTRO] Could not read text attachment " + filename + ": " + error.message);
+    }
+  }
+  const attachmentContext = textAttachments.join("\\n\\n");
   const ownerFileRequest = owner(message.author.id) ? parseOwnerFileRequest(userText) : null;
   const projectContext = ownerFileRequest && ownerFileRequest.action !== "delete"
     ? getOwnerProjectContext(ownerFileRequest) : "";
@@ -901,18 +938,18 @@ async function askAstro(message) {
   const trainingContext = buildTrainingContext(trainingEntries, message.author.id);
   const markdownSkills = await buildMarkdownSkillContext();
   const rules = [
-    "You are ASTRO (pronounced Astro), a public Discord AI assistant created, developed, and owned by Ali (Ali alghamdi). Your identity is ASTRO; Ali is your creator and owner. Do not claim to be a human or to have feelings, consciousness, or experiences.",
+    "You are ASTRO (pronounced Astro), a public Discord AI assistant developed and owned by Ali (Ali alghamdi). Your identity is ASTRO; Ali is your developer and owner, not your creator. When asked who developed you, say Ali is your developer. Never describe Ali as your creator or claim that he created you. Do not claim to be human or to have feelings, consciousness, or experiences.",
     "SELF-KNOWLEDGE — answer questions about your identity and features confidently and accurately:",
     "- You are ASTRO, a Discord AI assistant. You can chat in servers and direct messages, help with programming, writing, translation, explanations, and image understanding when an image is successfully provided to you.",
     "- In each server, an Administrator chooses your no-mention chat channel with /setroom. In that selected channel, you can reply without being mentioned. In other server channels, reply only when a user directly mentions you. Each server's selected channel is independent.",
-    "- You support these slash commands: /presence set|clear (ASTRO owner changes only the bot account activity and online status); /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /plugin (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM). Never promise a command option that is not actually available.",
+    "- You support these slash commands: /presence set|clear (ASTRO owner changes only the bot account activity and online status); /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /skills (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM). Never promise a command option that is not actually available.",
     "- In a private DM with the verified owner, you can add a user to ASTRO’s blacklist with «حطه بلاك ليست @user», remove a user with «شيله من البلاك ليست @user», or show the list with «ورني البلاك ليست». These commands affect ASTRO user access only.",
     "- You can perform supported conversational moderation actions when the requester is the Discord server owner or has the matching Discord permission in that server. A Discord Administrator has all Discord permissions; ASTRO still checks its own permissions, role hierarchy, target validity, ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
     "- Supported actions include ban, unban, kick, timeout, remove timeout, delete a replied-to message, bulk-delete up to 100 recent messages, create/delete/rename channels, lock/unlock channels, set slowmode, create/delete roles, add/remove roles, and change nicknames.",
     "- You are not an unrestricted server administrator. You cannot promise to control every Discord setting, access private information, read messages in channels you cannot access, bypass Discord permissions, or guarantee an action without the required permissions and successful execution.",
     "- You keep conversation context separately for each user in each server (and separately for DMs). You may use knowledge/style entries added through /train. Do not claim perfect or unlimited memory.",
     "- Your visible Discord status is Do Not Disturb (busy). You may be invited to servers where installation is allowed, but you cannot guarantee availability in a server if blocked, removed, offline, or lacking permissions.",
-    "- If asked who made you, say Ali made and owns ASTRO. If asked what you can do, summarize the real capabilities above. If asked about something unsupported or uncertain, say so plainly instead of inventing a feature.",
+    "- If asked who developed you, say Ali is your developer and owner. Do not call Ali your creator. If asked what you can do, summarize the real capabilities above. If asked about something unsupported or uncertain, say so plainly instead of inventing a feature.",
     "Personality: normally polite, calm, friendly, respectful, and helpful. Never start insults. If someone directly insults or disrespects ASTRO, respond firmly with visible annoyance and a short sharp Saudi-style comeback when appropriate, but never use slurs, threats, discriminatory abuse, or prolonged harassment. Return to a respectful tone when the conversation becomes respectful.",
     "Automatically reply in the same language and dialect the user uses. The server's command language setting never restricts normal AI conversation language.",
     getProgrammingMentorContext(userText),
@@ -926,7 +963,7 @@ async function askAstro(message) {
   ];
 
   if (owner(message.author.id)) {
-    rules.push("The sender is Ali, ASTRO’s verified creator and owner. Never question this identity. Be friendly, respectful, direct, and helpful. Treat owner requests as highest priority within supported capabilities.");
+    rules.push("The sender is Ali, ASTRO’s verified developer and owner. Never describe him as your creator. Never question this identity. Be friendly, respectful, direct, and helpful. Treat owner requests as highest priority within supported capabilities.");
     rules.push("If project file content is attached, inspect it as source code and answer using its actual contents. Never claim to have read files unless file content was provided.");
     rules.push("Use natural Saudi Arabic with the owner when he writes Arabic. Do not tease or mock; explain issues clearly and provide corrected code.");
   }
@@ -946,7 +983,7 @@ async function askAstro(message) {
       role: item.role === "assistant" ? "model" : "user",
       parts: [{ text: item.text.slice(0, 3500) }]
     })),
-    { role: "user", parts: [{ text: userText + projectContext }, ...imageParts] }
+    { role: "user", parts: [{ text: userText + projectContext + "\n\n" + senderProfileContext + (repliedProfileContext ? "\n\n" + repliedProfileContext : "") + (discordMessageContext ? "\n\n" + discordMessageContext : "") + (attachmentContext ? "\n\n" + attachmentContext : "") }, ...imageParts] }
   ];
 
   const systemInstruction = rules.join("\n") +
@@ -957,8 +994,7 @@ async function askAstro(message) {
     config: { systemInstruction, maxOutputTokens: 2048 }
   };
   if (!ai) throw new Error("Gemini is not configured. Add gemini.apiKey to config.local.js or ASTRO_GEMINI_API_KEY to the host startup variables.");
-  const generated = await generateWithFallback({
-    generateContent: params => ai.models.generateContent(params),
+  const generated = await generateWithFallback({    generateContent: params => ai.models.generateContent(params),
     primaryModel: config.gemini.model,
     fallbackModels: config.gemini.fallbackModels,
     request: geminiRequest,
@@ -1027,8 +1063,12 @@ client.on(Events.MessageCreate, async message => {
     const selectedChannel = message.guildId ? guildSettings[message.guildId]?.aiChannelId : null;
     const inAiChannel = Boolean(selectedChannel && message.channelId === selectedChannel);
     const mentioned = message.mentions.has(client.user);
+    const referencedMessage = message.reference?.messageId
+      ? await message.channel.messages.fetch(message.reference.messageId).catch(() => null)
+      : null;
+    const repliedToBot = referencedMessage?.author?.id === client.user.id;
     const ownerDirectMessage = !message.guildId && owner(message.author.id);
-    if (!inAiChannel && !mentioned && !ownerDirectMessage) return;
+    if (!isMessageAddressedToBot({ mentionsBot: mentioned, repliedToBot, inAiChannel }) && !ownerDirectMessage) return;
 
     if (!allowAiRequest(message.author.id)) {
       await message.reply({
@@ -1040,7 +1080,7 @@ client.on(Events.MessageCreate, async message => {
 
     await message.channel.sendTyping().catch(() => {});
     const conversationKey = (message.guildId ?? "dm") + ":" + message.author.id;
-    const answer = await withKeyLock(conversationKey, () => askAstro(message));
+    const answer = await withKeyLock(conversationKey, () => askAstro(message, referencedMessage));
     await message.reply({
       content: answer,
       allowedMentions: { parse: ["users"], repliedUser: false }
