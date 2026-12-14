@@ -129,3 +129,10 @@ export function hasStrictlyHigherRole(actor, target, guildOwnerId = null) {
   return Boolean(actor?.roles?.highest && target?.roles?.highest &&
     actor.roles.highest.comparePositionTo(target.roles.highest) > 0);
 }
+
+
+export function canPerformServerAction(requester, permission, guildOwnerId = null) {
+  if (!requester || !permission) return false;
+  if (String(requester.id ?? "") === String(guildOwnerId ?? "")) return true;
+  return Boolean(requester.permissions?.has(permission));
+}
