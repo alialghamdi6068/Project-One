@@ -9,7 +9,6 @@ import fs from "node:fs";
 import path from "node:path";
 import config from "../config.js";
 import { readJson, saveJson, withKeyLock } from "./storage.js";
-import { isModerationConfirmation, isModerationCancellation } from "./moderation.js";
 import { parseServerAction, permissionForAction, hasStrictlyHigherRole, canPerformServerAction } from "./server-actions.js";
 import { normalizeBotAccess, addBotAccess, removeBotAccess, hasBotAccess } from "./bot-access.js";
 import { loadPlugins } from "./plugin-registry.js";
@@ -187,7 +186,6 @@ function embed(title, description, color = 0x8B5CF6) {
     .setFooter({ text: "ASTRO • AI Assistant" }).setTimestamp();
 }
 const aiRateLimits = new Map();
-const pendingModeration = new Map();
 
 function allowAiRequest(userId) {
   const now = Date.now();
@@ -741,9 +739,6 @@ client.on(Events.InteractionCreate, async interaction => {
 
 async function handleConversationalModeration(message) {
   if (!message.guild || !message.member || message.author.bot) return false;
-  const key = message.guildId + ":" + message.author.id;
-  const pending = pendingModeration.get(key);
-
   async function reject(text) {
     await message.reply({ content: text, allowedMentions: { repliedUser: false, parse: [] } });
     return true;
@@ -858,34 +853,6 @@ async function handleConversationalModeration(message) {
     }
   }
 
-  if (pending && pending.channelId === message.channelId) {
-    if (Date.now() > pending.expiresAt) {
-      pendingModeration.delete(key);
-      return reject("انتهت مهلة التأكيد، اطلبها من جديد.");
-    }
-    if (isModerationCancellation(message.content)) {
-      pendingModeration.delete(key);
-      return reject("تم إلغاء الطلب.");
-    }
-    if (isModerationConfirmation(message.content)) {
-      pendingModeration.delete(key);
-      const requester = await message.guild.members.fetch(message.author.id).catch(() => null);
-      const botMember = message.guild.members.me;
-      const validated = await resolveAndValidate(pending, requester, botMember);
-      if (validated.error) return reject(validated.error);
-      try {
-        const result = await execute(pending, validated.target, validated.role);
-        await message.reply({ content: result, allowedMentions: { repliedUser: false, parse: [] } });
-        // Routine server actions are intentionally not sent to the owner DM.");
-      } catch (error) {
-        reportOwnerError("Server action failed", error);
-        return reject("ما قدرت أنفذ الطلب: " + String(error.message || "خطأ غير معروف").slice(0, 180));
-      }
-      return true;
-    }
-    return false;
-  }
-
   const referencedMessage = message.reference?.messageId
     ? await message.channel.messages.fetch(message.reference.messageId).catch(() => null)
     : null;
@@ -899,28 +866,13 @@ async function handleConversationalModeration(message) {
   const validated = await resolveAndValidate(action, requester, botMember);
   if (validated.error) return reject(validated.error);
 
-  pendingModeration.set(key, {
-    ...action,
-    channelId: message.channelId,
-    expiresAt: Date.now() + 60000
-  });
-  const actionNames = {
-    ban: "حظر العضو", unban: "فك حظر العضو", kick: "طرد العضو", timeout: "إعطاء العضو تايم أوت", timeoutRemove: "إزالة التايم أوت عن العضو",
-    purge: "حذف " + action.count + " رسالة",
-    channelCreate: "إنشاء روم باسم " + action.name,
-    channelDelete: "حذف الروم", channelRename: "تغيير اسم الروم إلى " + action.name,
-    channelLock: "قفل الروم", channelUnlock: "فتح الروم",
-    slowmode: "ضبط التباطؤ إلى " + action.seconds + " ثانية",
-    roleCreate: "إنشاء رتبة " + action.name, roleDelete: "حذف الرتبة",
-    roleAdd: "إعطاء العضو الرتبة", roleRemove: "إزالة الرتبة من العضو",
-    nickname: "تغيير لقب العضو"
-  };
-  const targetText = action.targetId ? " <@" + action.targetId + ">" : "";
-  await message.reply({
-    content: "تأكيد: تبي " + (actionNames[action.action] || "تنفيذ الإجراء") + targetText +
-      "؟ اكتب «أكد» خلال 60 ثانية، أو «إلغاء» للتراجع.",
-    allowedMentions: { users: [], repliedUser: false, parse: [] }
-  });
+  try {
+    const result = await execute(action, validated.target, validated.role);
+    await message.reply({ content: result, allowedMentions: { repliedUser: false, parse: [] } });
+  } catch (error) {
+    reportOwnerError("Server action failed", error);
+    return reject("ما قدرت أنفذ الطلب: " + String(error.message || "خطأ غير معروف").slice(0, 180));
+  }
   return true;
 }
 
@@ -945,7 +897,7 @@ async function askAstro(message) {
     "- In each server, an Administrator chooses your no-mention chat channel with /setroom. In that selected channel, you can reply without being mentioned. In other server channels, reply only when a user directly mentions you. Each server's selected channel is independent.",
     "- You support these slash commands: /presence set|clear (ASTRO owner changes only the bot account activity and online status); /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /plugin (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM). Never promise a command option that is not actually available.",
     "- In a private DM with the verified owner, you can add a user to ASTRO’s blacklist with «حطه بلاك ليست @user», remove a user with «شيله من البلاك ليست @user», or show the list with «ورني البلاك ليست». These commands affect ASTRO user access only.",
-    "- You can perform supported conversational moderation actions when the requester is the Discord server owner or has the matching Discord permission in that server. A Discord Administrator has all Discord permissions; ASTRO still checks its own permissions, role hierarchy, target validity, and confirmation. ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
+    "- You can perform supported conversational moderation actions when the requester is the Discord server owner or has the matching Discord permission in that server. A Discord Administrator has all Discord permissions; ASTRO still checks its own permissions, role hierarchy, target validity, ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
     "- Supported actions include ban, unban, kick, timeout, remove timeout, delete up to 100 recent messages, create/delete/rename channels, lock/unlock channels, set slowmode, create/delete roles, add/remove roles, and change nicknames.",
     "- You are not an unrestricted server administrator. You cannot promise to control every Discord setting, access private information, read messages in channels you cannot access, bypass Discord permissions, or guarantee an action without the required permissions and successful execution.",
     "- You keep conversation context separately for each user in each server (and separately for DMs). You may use knowledge/style entries added through /train. Do not claim perfect or unlimited memory.",
