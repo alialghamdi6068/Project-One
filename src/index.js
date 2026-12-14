@@ -305,7 +305,7 @@ function watchProjectFiles() {
 function applyBotPresence(user=client.user){if(user)user.setPresence(buildDiscordPresence(botPresence));}
 async function onBotPresence(interaction){if(!await ownerOnly(interaction))return;if(interaction.options.getSubcommand()==="clear"){botPresence=normalizeBotPresence(config.presence,config.presence);saveJson(dataFiles.presence,botPresence);applyBotPresence();return interaction.reply({content:"تمت استعادة حالة ASTRO الافتراضية.",ephemeral:true});}botPresence=normalizeBotPresence({enabled:true,type:interaction.options.getString("type",true),text:interaction.options.getString("text",true),status:interaction.options.getString("status",true)},config.presence);saveJson(dataFiles.presence,botPresence);applyBotPresence();return interaction.reply({content:"تم تحديث حالة ASTRO: "+botPresence.type+" "+botPresence.text+" ("+botPresence.status+").",ephemeral:true});}
 function canManageBot(userId) { return owner(userId) || hasBotAccess(botAccess, "manager", userId); }
-function isMaintenanceExempt(userId) { return canUseDuringMaintenance(maintenanceState, userId, ownerId, botAccess.managers); }
+function isMaintenanceExempt(userId) { return canUseDuringMaintenance(maintenanceState, userId, ownerId, botAccess.managers, botAccess.admins); }
 
 function parseDuration(raw) {
   if (!raw || !raw.trim()) return { expiresAt: null, label: "Permanent" };
@@ -1128,8 +1128,12 @@ client.on(Events.MessageCreate, async message => {
     if (privateNavigation && requesterRole !== "user") {
       if (privateNavigation.action === "openRequesterDm") {
         try {
-          await message.author.send("أبشر، فتحت معك الخاص. كمل كلامك هنا وبكمل معك بنفس صلاحية " + requesterRole + ".");
-          if (message.guildId) await message.reply({ content: "جيتك بالخاص 👌", allowedMentions: { repliedUser: false } });
+          if (message.guildId) {
+            await message.author.send("أبشر، فتحت معك الخاص. كمل كلامك هنا وبكمل معك بنفس صلاحية " + requesterRole + ".");
+            await message.reply({ content: "جيتك بالخاص 👌", allowedMentions: { repliedUser: false } });
+          } else {
+            await message.reply("حنا بالفعل بالخاص، كمل وش تبي وأنا معك.");
+          }
         } catch {
           if (message.guildId) await message.reply({ content: "ما قدرت أفتح الخاص. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وقل لي مرة ثانية.", allowedMentions: { repliedUser: false } });
         }
