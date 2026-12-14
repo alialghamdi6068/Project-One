@@ -15,11 +15,12 @@
   },
   "dependencies": {
     "@google/genai": "^1.11.0",
-    "discord.js": "^14.19.3",
     "@babel/parser": "^7.28.0",
-    "highlight.js": "^11.11.1",
+    "discord.js": "^14.19.3",
     "franc-min": "^6.2.0",
-    "typescript": "^5.9.2",
-    "markdown-it": "^14.1.0"
+    "highlight.js": "^11.11.1",
+    "markdown-it": "^14.1.0",
+    "ollama": "^0.6.4",
+    "typescript": "^5.9.2"
   }
 }
