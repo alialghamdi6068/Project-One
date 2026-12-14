@@ -91,3 +91,28 @@ test("preserves an upstream abort signal when adding the Ollama timeout", async 
   controller.abort();
   assert.equal(observedSignal.aborted, true);
 });
+
+test("official Ollama SDK sends a real chat request through an injected transport", async () => {
+  let requestedUrl;
+  let requestBody;
+  const result = await generateOllamaChat({
+    baseUrl: "http://ollama.test:11434/",
+    model: "qwen2.5:3b",
+    messages: [{ role: "user", content: "hello SDK" }],
+    fetchImpl: async (url, init) => {
+      requestedUrl = String(url);
+      requestBody = JSON.parse(init.body);
+      return new Response(JSON.stringify({
+        model: "qwen2.5:3b",
+        message: { role: "assistant", content: "SDK works" },
+        done: true
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+  });
+
+  assert.equal(requestedUrl, "http://ollama.test:11434/api/chat");
+  assert.equal(requestBody.model, "qwen2.5:3b");
+  assert.deepEqual(requestBody.messages, [{ role: "user", content: "hello SDK" }]);
+  assert.equal(requestBody.stream, false);
+  assert.deepEqual(result, { text: "SDK works", model: "qwen2.5:3b" });
+});
