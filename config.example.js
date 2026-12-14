@@ -13,12 +13,6 @@ export default {
     model: "gemini-3.8-flash",
     fallbackModels: ["gemini-3.5-flash-lite"]
   },
-  ollama: {
-    enabled: true,
-    baseUrl: "http://127.0.0.1:11434",
-    model: "qwen2.5:3b",
-    timeoutMs: 120000
-  },
   presence: {
     enabled: true,
     status: "dnd",
