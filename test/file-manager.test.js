@@ -15,6 +15,7 @@ test("project file manager reads an allowed project file", () => {
 test("project file manager can read safe example config and test files", () => {
   assert.match(readProjectFile("config.example.js"), /PUT_DISCORD_BOT_TOKEN_HERE/);
   assert.match(readProjectFile("test/file-manager.test.js"), /project file manager/);
+  assert.match(readProjectFile("README.md"), /ASTRO/);
 });
 
 test("project file manager blocks secrets and traversal", () => {
