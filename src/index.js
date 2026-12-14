@@ -20,6 +20,7 @@ import { addTraining, removeTraining, buildTrainingContext } from "./training.js
 import { normalizeMaintenance, canUseDuringMaintenance } from "./maintenance.js";
 import { importMarkdownSkill, listMarkdownSkills, removeMarkdownSkill, buildMarkdownSkillContext } from "./markdown-plugins.js";
 import { createOwnerReporter, registerGuildReports } from "./owner-reports.js";
+import { parseOwnerBotAction } from "./owner-bot-actions.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -617,6 +618,56 @@ async function onServers(interaction) {
   });
 }
 
+async function handleOwnerPrivateCommand(message) {
+  const action = parseOwnerBotAction(message.content);
+  if (!action) return false;
+
+  if (action.action === "listBlacklist") {
+    const entries = Object.entries(userBlacklist).slice(0, 25);
+    const description = entries.length
+      ? entries.map(([id, entry], index) => (index + 1) + ". " + id + " — " + remaining(entry, "dm")).join("\n")
+      : "قائمة البلاك ليست فاضية.";
+    await message.reply({
+      content: "**ASTRO User Blacklist**\n" + description + "\nTotal: " + Object.keys(userBlacklist).length,
+      allowedMentions: { parse: [] }
+    });
+    return true;
+  }
+
+  if (!action.targetId) {
+    await message.reply("حدد الشخص بمنشن أو آيدي عشان أنفذ الأمر.");
+    return true;
+  }
+  if (action.targetId === ownerId) {
+    await message.reply("ما أقدر أضيف مالك ASTRO للقائمة السوداء.");
+    return true;
+  }
+
+  if (action.action === "addBlacklist") {
+    if (active(userBlacklist[action.targetId])) {
+      await message.reply("الشخص ذا موجود بالبلاك ليست من قبل.");
+      return true;
+    }
+    userBlacklist[action.targetId] = { expiresAt: null, addedAt: Date.now() };
+    saveJson(dataFiles.users, userBlacklist);
+    await message.reply("تمت إضافة <@" + action.targetId + "> للبلاك ليست بشكل دائم.");
+    return true;
+  }
+
+  if (action.action === "removeBlacklist") {
+    if (!userBlacklist[action.targetId]) {
+      await message.reply("الشخص ذا مو موجود بالبلاك ليست.");
+      return true;
+    }
+    delete userBlacklist[action.targetId];
+    saveJson(dataFiles.users, userBlacklist);
+    await message.reply("تمت إزالة <@" + action.targetId + "> من البلاك ليست.");
+    return true;
+  }
+
+  return false;
+}
+
 client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
@@ -970,6 +1021,8 @@ client.on(Events.MessageCreate, async message => {
         return;
       }
     }
+
+    if (!message.guildId && owner(message.author.id) && await handleOwnerPrivateCommand(message)) return;
 
     if (message.guildId && await handleConversationalModeration(message)) return;
 
