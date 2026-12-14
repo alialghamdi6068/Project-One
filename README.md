@@ -18,7 +18,7 @@ ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private s
 ASTRO has three separate bot-level roles. These roles are stored in `data/bot-access.json` and are unrelated to Discord server roles:
 
 - **Bot Owner** — the configured `discord.ownerId` only. Can appoint or remove Bot Managers and has full bot-level access. The owner cannot be blacklisted.
-- **Bot Manager** — appointed or removed only by the Bot Owner with `/botmanager`. Can appoint or remove Bot Admins and use bot blacklist tools.
+- **Bot Manager** — appointed or removed only by the Bot Owner with `/botmanager`. Can use bot blacklist tools and manage training, maintenance, and trusted Markdown skills; cannot appoint Bot Admins.
 - **Bot Admin** — appointed or removed by the Bot Owner only with `/botadmin`. Can use blacklist tools only; cannot manage servers, bot staff, owner settings, hosting, or bot configuration.
 
 Commands:
