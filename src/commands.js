@@ -15,7 +15,7 @@ export const commandDefinitions = [
       .addStringOption(o => o.setName("language").setDescription("Command interface language").setRequired(true)
         .addChoices({ name: "English", value: "en" }, { name: "العربية", value: "ar" }))),
   (() => {
-    const c = new SlashCommandBuilder().setName("blacklist").setDescription("Owner-only user blacklist");
+    const c = new SlashCommandBuilder().setName("blacklist").setDescription("Manage ASTRO user blacklist");
     c.addSubcommand(s => duration(s.setName("add").setDescription("Blacklist a user")
       .addUserOption(o => o.setName("user").setDescription("Target user").setRequired(true))));
     c.addSubcommand(s => s.setName("remove").setDescription("Remove a user")
@@ -24,7 +24,7 @@ export const commandDefinitions = [
     return c;
   })(),
   (() => {
-    const c = new SlashCommandBuilder().setName("serverblacklist").setDescription("Owner-only server blacklist");
+    const c = new SlashCommandBuilder().setName("serverblacklist").setDescription("Manage ASTRO server blacklist");
     c.addSubcommand(s => duration(s.setName("add").setDescription("Blacklist a server and make ASTRO leave")
       .addStringOption(o => o.setName("server_id").setDescription("Discord server ID").setRequired(true))));
     c.addSubcommand(s => s.setName("remove").setDescription("Unblock a server")
@@ -65,7 +65,7 @@ export const commandDefinitions = [
     return c;
   })(),
   (() => {
-    const c = new SlashCommandBuilder().setName("botadmin").setDescription("Manage ASTRO bot admins");
+    const c = new SlashCommandBuilder().setName("botadmin").setDescription("Owner-only ASTRO Bot Admin management");
     c.addSubcommand(s => s.setName("add").setDescription("Add a bot admin")
       .addUserOption(o => o.setName("user").setDescription("Discord user").setRequired(true)));
     c.addSubcommand(s => s.setName("remove").setDescription("Remove a bot admin")
