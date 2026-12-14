@@ -964,13 +964,9 @@ client.on(Events.MessageCreate, async message => {
     const selectedChannel = message.guildId ? guildSettings[message.guildId]?.aiChannelId : null;
     const inAiChannel = Boolean(selectedChannel && message.channelId === selectedChannel);
     const mentioned = message.mentions.has(client.user);
-    const repliedMessage = message.reference?.messageId
-      ? await message.channel.messages.fetch(message.reference.messageId).catch(() => null)
-      : null;
-    const repliedToBot = Boolean(repliedMessage?.author?.id === client.user.id);
     const ownerDirectMessage = !message.guildId && owner(message.author.id);
     const hasPendingModeration = pendingModeration.has(message.guildId + ":" + message.author.id) && pendingModeration.get(message.guildId + ":" + message.author.id)?.channelId === message.channelId;
-    if (!inAiChannel && !mentioned && !repliedToBot && !ownerDirectMessage && !hasPendingModeration) return;
+    if (!inAiChannel && !mentioned && !ownerDirectMessage && !hasPendingModeration) return;
 
     if (!allowAiRequest(message.author.id)) {
       await message.reply({
@@ -1019,21 +1015,19 @@ client.once(Events.ClientReady, async readyClient => {
     Listening: ActivityType.Listening,
     Competing: ActivityType.Competing
   };
-  if (config.presence.enabled) {
-    readyClient.user.setPresence({
-      status: config.presence.status ?? "online",
-      activities: config.presence.text
-        ? [{ name: String(config.presence.text).slice(0, 128), type: activityTypes[config.presence.type] ?? ActivityType.Watching }]
-        : []
-    });
-  }
+  readyClient.user.setPresence({
+    status: "dnd",
+    activities: config.presence.enabled && config.presence.text
+      ? [{ name: String(config.presence.text).slice(0, 128), type: activityTypes[config.presence.type] ?? ActivityType.Watching }]
+      : []
+  });
   if (config.astroApi?.enabled === true) {
     try {
       const presenceServer = createPresenceServer({
         token: config.astroApi.token,
         onUpdate: async settings => {
           readyClient.user.setPresence({
-            status: config.presence.status ?? "online",
+            status: "dnd",
             activities: settings.enabled
               ? [{
                   name: settings.name,
