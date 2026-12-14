@@ -11,7 +11,7 @@ import path from "node:path";
 import config from "../config.js";
 import { readJson, saveJson, withKeyLock } from "./storage.js";
 import { isModerationConfirmation, isModerationCancellation } from "./moderation.js";
-import { parseServerAction, permissionForAction, hasStrictlyHigherRole } from "./server-actions.js";
+import { parseServerAction, permissionForAction, hasStrictlyHigherRole, canPerformServerAction } from "./server-actions.js";
 import { normalizeBotAccess, addBotAccess, removeBotAccess, hasBotAccess } from "./bot-access.js";
 import { loadPlugins } from "./plugin-registry.js";
 import { commandsJson } from "./commands.js";
@@ -753,7 +753,7 @@ async function handleConversationalModeration(message) {
   async function resolveAndValidate(action, requester, botMember) {
     const permission = permissionForAction(action.action);
     const isGuildOwner = Boolean(requester && requester.id === message.guild.ownerId);
-    if (!permission || !requester || (!isGuildOwner && !requester.permissions.has(permission))) {
+    if (!canPerformServerAction(requester, permission, message.guild.ownerId)) {
       return { error: "ما عندك صلاحية Discord المطلوبة لهالإجراء. تحتاج الصلاحية المناسبة أو Administrator." };
     }
     if (!botMember?.permissions.has(permission)) {
