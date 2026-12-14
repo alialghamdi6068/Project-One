@@ -99,3 +99,26 @@ test("recognizes negation followed by punctuation", () => {
   assert.equal(parseServerAction("يا ASTRO لا تحظر، <@12345678901234567>"), null);
   assert.equal(parseServerAction("please don't ban, <@12345678901234567>"), null);
 });
+
+
+test("Discord Administrator satisfies every required server-action permission", async () => {
+  const { canPerformServerAction } = await import("../src/server-actions.js");
+  const administrator = {
+    id: "admin",
+    permissions: new PermissionsBitField(PermissionsBitField.Flags.Administrator)
+  };
+  assert.equal(canPerformServerAction(administrator, PermissionsBitField.Flags.BanMembers), true);
+  assert.equal(canPerformServerAction(administrator, PermissionsBitField.Flags.ManageChannels), true);
+});
+
+test("server actions require the matching Discord permission or server ownership", async () => {
+  const { canPerformServerAction } = await import("../src/server-actions.js");
+  const moderator = {
+    id: "moderator",
+    permissions: new PermissionsBitField(PermissionsBitField.Flags.BanMembers)
+  };
+  assert.equal(canPerformServerAction(moderator, PermissionsBitField.Flags.BanMembers), true);
+  assert.equal(canPerformServerAction(moderator, PermissionsBitField.Flags.ManageChannels), false);
+  assert.equal(canPerformServerAction({ id: "owner", permissions: new PermissionsBitField(0n) }, PermissionsBitField.Flags.ManageChannels, "owner"), true);
+  assert.equal(canPerformServerAction(null, PermissionsBitField.Flags.ManageChannels), false);
+});
