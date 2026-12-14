@@ -33,6 +33,7 @@ export const commandDefinitions = [
     return c;
   })(),
   new SlashCommandBuilder().setName("servers").setDescription("List ASTRO servers (owner only)"),
+  (()=>{const c=new SlashCommandBuilder().setName("presence").setDescription("Change ASTRO bot presence (owner only)");c.addSubcommand(s=>s.setName("set").setDescription("Set custom activity and status").addStringOption(o=>o.setName("type").setDescription("Activity type").setRequired(true).addChoices({name:"Watching",value:"Watching"},{name:"Playing",value:"Playing"},{name:"Listening",value:"Listening"},{name:"Competing",value:"Competing"})).addStringOption(o=>o.setName("text").setDescription("Custom activity text").setRequired(true).setMaxLength(128)).addStringOption(o=>o.setName("status").setDescription("Bot online status").setRequired(true).addChoices({name:"Online",value:"online"},{name:"Idle",value:"idle"},{name:"Do Not Disturb",value:"dnd"},{name:"Invisible",value:"invisible"})));c.addSubcommand(s=>s.setName("clear").setDescription("Restore default presence"));return c;})(),
   new SlashCommandBuilder().setName("diagnostics").setDescription("Send the owner a project file issue report (owner only)"),
   (() => {
     const c = new SlashCommandBuilder().setName("botmanager").setDescription("Owner-only ASTRO bot manager access");
