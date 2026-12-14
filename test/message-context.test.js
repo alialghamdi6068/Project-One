@@ -15,12 +15,14 @@ test("serializes embed titles, descriptions, fields, footer and author as readab
     description: "Be kind",
     author: { name: "Moderator" },
     fields: [{ name: "Spam", value: "Not allowed", inline: false }],
-    footer: { text: "Server rules" },\n    image: { url: "https://cdn.example/image.png" }
+    footer: { text: "Server rules" },
+    image: { url: "https://cdn.example/image.png" }
   });
   assert.match(text, /Rules/);
   assert.match(text, /Be kind/);
   assert.match(text, /Spam: Not allowed/);
-  assert.match(text, /Server rules/);\n  assert.match(text, /https:\\/\\/cdn\\.example\\/image\\.png/);
+  assert.match(text, /Server rules/);
+  assert.match(text, /https:\\/\\/cdn\\.example\\/image\\.png/);
 });
 
 test("builds public Discord profile context without exposing private account data", () => {
