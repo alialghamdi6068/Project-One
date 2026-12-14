@@ -21,11 +21,15 @@ function cleanNickname(value) {
     .replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 32);
 }
 
-export function parseServerAction(content, currentChannelId, ignoredUserIds = []) {
+export function parseServerAction(content, currentChannelId, ignoredUserIds = [], referencedMessageId = null) {
   const text = String(content ?? "").trim();
   const negatedArabic = /(?:^|\s)لا\s+(?:(?:تسوي|تنفذ|تعطيه?|تعطيها|تعطيهم)\s+(?:(?:له|لها|لي|لهم)\s+)?)?(?:تبند|بند|باند|احظر|تحظر|حظر|اطرد|تطرد|طرد|تايم\s*اوت|ميوت|تحذف|احذف|تمسح|امسح|تنظف|نظف|تقفل|اقفل|تفتح|افتح|تنشئ|انشئ|تغير|غير|تضيف|اضف|تشيل|شيل|روم|قناة|كاتيجوري|رتبة|رول)(?=\s|$|[،,.!?؟])/iu;
   const negatedEnglish = /(?:^|\s)(?:please\s+)?(?:don't|do not)\s+(?:ban|kick|timeout|mute|delete|purge|clear|lock|unlock|create|rename|add|remove)(?=\s|$|[,.!?])/iu;
   if (!text || negatedArabic.test(text) || negatedEnglish.test(text)) return null;
+
+  if (/(?:احذف|امسح|delete)\s+(?:هذي\s+)?(?:الرسالة|رساله|الرساله|this\s+message|that\s+message)/iu.test(text)) {
+    return referencedMessageId ? { action: "messageDelete", messageId: referencedMessageId } : null;
+  }
 
   let match;
   if (/(?:احذف|امسح|نظف|delete|purge|clear)\s*(?:آخر\s*)?(\d{1,3})\s*(?:رسالة|رسائل|messages?|msgs?)?/iu.test(text)) {
@@ -114,7 +118,7 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
 export function permissionForAction(action) {
   const map = {
     ban: FLAGS.BanMembers, unban: FLAGS.BanMembers, kick: FLAGS.KickMembers, timeout: FLAGS.ModerateMembers, timeoutRemove: FLAGS.ModerateMembers,
-    purge: FLAGS.ManageMessages, channelCreate: FLAGS.ManageChannels,
+    purge: FLAGS.ManageMessages, messageDelete: FLAGS.ManageMessages, channelCreate: FLAGS.ManageChannels,
     channelDelete: FLAGS.ManageChannels, channelRename: FLAGS.ManageChannels,
     channelLock: FLAGS.ManageRoles, channelUnlock: FLAGS.ManageRoles,
     slowmode: FLAGS.ManageChannels, roleCreate: FLAGS.ManageRoles,
