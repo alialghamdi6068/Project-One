@@ -9,11 +9,11 @@ export function parseOwnerBotAction(content) {
   const mentions = [...text.matchAll(/<@!?(\d{17,20})>/g)].map(match => match[1]);
   const targetId = mentions[0] ?? text.match(/(?:^|\s)(\d{17,20})(?=$|\s)/)?.[1] ?? null;
 
-  if (/(?:شيله|شيل|احذفه|أحذفه|فكه|فك|ازله|أزله|remove|unblacklist)\s*(?:من\s*)?(?:البلاك\s*ليست|blacklist)|(?:remove|unblacklist)\s+.*(?:blacklist)/iu.test(text)) {
+  if (/(?:شيله|شيل|احذفه|أحذفه|فكه|فك|ازله|أزله|remove|unblacklist)\s*(?:من\s*)?(?:(?:ال)?بلاك\s*ليست|blacklist)|(?:remove|unblacklist)\s+.*(?:blacklist)/iu.test(text)) {
     return { action: "removeBlacklist", targetId };
   }
 
-  if (/(?:حطه|حط|ضيفه|ضفه|أضفه|اضفه|اضيفه|add)\s*(?:في\s*|ب\s*|الى\s*|إلى\s*)?(?:البلاك\s*ليست|blacklist)|(?:blacklist|البلاك\s*ليست)\s+.*(?:<@!?\d{17,20}>|\d{17,20})/iu.test(text)) {
+  if (/(?:حطه|حط|ضيفه|ضفه|أضفه|اضفه|اضيفه|add)\s*(?:في\s*|ب\s*|الى\s*|إلى\s*)?(?:(?:ال)?بلاك\s*ليست|blacklist)|(?:blacklist|(?:ال)?بلاك\s*ليست)\s+.*(?:<@!?\d{17,20}>|\d{17,20})/iu.test(text)) {
     return { action: "addBlacklist", targetId };
   }
 
