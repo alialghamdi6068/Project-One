@@ -11,10 +11,13 @@ assert.equal(config.ollama.baseUrl, "http://127.0.0.1:11434");
 assert.equal(config.ollama.model, "qwen2.5:3b");
 assert.deepEqual(config.gemini.fallbackModels, ["gemini-3.5-flash-lite"]);
 assert.equal(config.presence.text, "ASTRO • AI Assistant");
+assert.equal(config.presence.type, "Watching");
+assert.equal(config.desktopPresence, undefined);
+assert.equal(config.astroApi, undefined);
 assert.equal(config.presence.status, "dnd");
 
 const names = commandsJson.map(command => command.name).sort();
-assert.deepEqual(names, ["blacklist", "botadmin", "botmanager", "diagnostics", "language", "maintenance", "plugin", "serveradmin", "serverblacklist", "servermanager", "servers", "setroom", "train"]);
+assert.deepEqual(names, ["blacklist", "botadmin", "botmanager", "diagnostics", "language", "maintenance", "plugin", "presence", "serveradmin", "serverblacklist", "servermanager", "servers", "setroom", "train"]);
 
 const setRoom = commandsJson.find(command => command.name === "setroom");
 assert.equal(setRoom.default_member_permissions, "8");
@@ -29,6 +32,7 @@ const language = commandsJson.find(command => command.name === "language");
 const choices = language.options[0].options[0].choices.map(choice => choice.value);
 assert.deepEqual(choices.sort(), ["ar", "en"]);
 
+const presence=commandsJson.find(command=>command.name==="presence");assert.deepEqual(presence.options.map(option=>option.name),["set","clear"]);
 console.log("ASTRO smoke tests passed.");
 
 const train = commandsJson.find(command => command.name === "train");
