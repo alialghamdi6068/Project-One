@@ -20,13 +20,13 @@ export function serializeDiscordEmbed(embed) {
   return parts.join("\n");
 }
 
-export function buildDiscordProfileContext({ user, member } = {}) {
+export function buildDiscordProfileContext({ user, member, label = "person speaking to ASTRO" } = {}) {
   if (!user) return "";
   const roles = member?.roles?.cache
     ? [...member.roles.cache.values()].map(role => role.name).filter(Boolean).slice(0, 30)
     : [];
   const lines = [
-    "Discord profile for the person speaking to ASTRO:",
+    "Discord profile for " + clean(label, 100) + ":",
     "Username: " + clean(user.username, 100),
     user.globalName ? "Display name: " + clean(user.globalName, 100) : "",
     "User ID: " + clean(user.id, 30),
