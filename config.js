@@ -20,7 +20,61 @@ function mergeConfig(base, override) {
   return merged;
 }
 
-const config = mergeConfig(exampleConfig, localConfig);
+function applyEnvironmentConfig(config, env = process.env) {
+  const stringVariables = {
+    ASTRO_DISCORD_TOKEN: ["discord", "token"],
+    ASTRO_DISCORD_CLIENT_ID: ["discord", "clientId"],
+    ASTRO_GEMINI_API_KEY: ["gemini", "apiKey"],
+    ASTRO_GEMINI_MODEL: ["gemini", "model"],
+    ASTRO_OLLAMA_BASE_URL: ["ollama", "baseUrl"],
+    ASTRO_OLLAMA_MODEL: ["ollama", "model"],
+    ASTRO_PRESENCE_STATUS: ["presence", "status"],
+    ASTRO_PRESENCE_TYPE: ["presence", "type"],
+    ASTRO_PRESENCE_TEXT: ["presence", "text"]
+  };
+
+  for (const [variable, [section, key]] of Object.entries(stringVariables)) {
+    const value = env[variable];
+    if (typeof value === "string" && value.trim()) config[section][key] = value.trim();
+  }
+
+  const booleanVariables = {
+    ASTRO_OLLAMA_ENABLED: ["ollama", "enabled"],
+    ASTRO_PRESENCE_ENABLED: ["presence", "enabled"],
+    ASTRO_BEHAVIOR_OWNER_REPORTS: ["behavior", "ownerReports"]
+  };
+  for (const [variable, [section, key]] of Object.entries(booleanVariables)) {
+    const value = env[variable];
+    if (typeof value !== "string" || !value.trim()) continue;
+    const normalized = value.trim().toLowerCase();
+    if (["true", "1", "yes", "on"].includes(normalized)) config[section][key] = true;
+    else if (["false", "0", "no", "off"].includes(normalized)) config[section][key] = false;
+  }
+
+  const numberVariables = {
+    ASTRO_OLLAMA_TIMEOUT_MS: ["ollama", "timeoutMs"],
+    ASTRO_BEHAVIOR_MAX_HISTORY_MESSAGES: ["behavior", "maxHistoryMessages"],
+    ASTRO_BEHAVIOR_AI_RATE_LIMIT_WINDOW_MS: ["behavior", "aiRateLimitWindowMs"],
+    ASTRO_BEHAVIOR_AI_RATE_LIMIT_MAX_REQUESTS: ["behavior", "aiRateLimitMaxRequests"]
+  };
+  for (const [variable, [section, key]] of Object.entries(numberVariables)) {
+    const value = env[variable];
+    if (typeof value !== "string" || !value.trim()) continue;
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) config[section][key] = parsed;
+  }
+
+  const fallbackModels = env.ASTRO_GEMINI_FALLBACK_MODELS;
+  if (typeof fallbackModels === "string" && fallbackModels.trim()) {
+    config.gemini.fallbackModels = fallbackModels.split(",").map(model => model.trim()).filter(Boolean);
+  }
+
+  // This identity is intentionally fixed to the verified ASTRO owner.
+  config.discord.ownerId = "1293157778030071920";
+  return config;
+}
+
+const config = applyEnvironmentConfig(mergeConfig(exampleConfig, localConfig));
 
 // Gemini 2.5 Flash was retired from the Developer API in December 2026.
 // Migrate older local config files automatically so existing hosts keep working.
