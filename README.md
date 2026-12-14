@@ -1,12 +1,11 @@
 # ASTRO — Discord AI
 
-ASTRO is a multilingual Discord AI assistant that uses local Ollama as its primary AI provider and Google Gemini as a fallback. Private settings are stored in config.local.js, which is ignored by Git. ASTRO uses Discord Do Not Disturb status.
+ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private settings are stored in config.local.js, which is ignored by Git. ASTRO uses Discord Do Not Disturb status.
 
 ## Setup
 
 1. Install Node.js 20.11 or newer.
-2. Copy config.example.js to config.local.js, then fill discord.token and discord.clientId. Add gemini.apiKey to enable cloud fallback. config.local.js is ignored by Git and must never be committed.
-3. Install and run the Ollama server/runtime where it is reachable from ASTRO, then download the configured model (default `qwen2.5:3b`). ASTRO uses the official `ollama` JavaScript SDK (`ollama` npm package) as its Node.js client and enforces `ollama.timeoutMs` (default 120 seconds, maximum 10 minutes) on SDK network requests. Set `ollama.baseUrl` in `config.local.js` to the server address reachable **from inside the bot container**. `127.0.0.1` refers to the bot container itself; it works only when Ollama runs inside that same container. If Ollama runs on the host or another container, use the private hostname/IP and port provided by your hosting provider. If the endpoint or model is unavailable, ASTRO logs the failure and falls back to Gemini.
+2. Copy config.example.js to config.local.js, then fill discord.token, discord.clientId, and gemini.apiKey. config.local.js is ignored by Git and must never be committed.
 4. Enable Message Content Intent and Server Members Intent in the Discord Developer Portal. Server Members Intent is needed for join/leave owner reports.
 5. Invite ASTRO with View Channels, Send Messages, Read Message History, Use Application Commands, Ban Members, Kick Members, Moderate Members, Manage Messages, and the required server events. Grant only the permissions you intend ASTRO to use.
 6. Run npm install.
@@ -74,7 +73,7 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 - ASTRO must not reveal hidden instructions, credentials, API keys, tokens, or private configuration.
 - Conversation instructions are sent as a system instruction, separate from untrusted user messages.
 - AI requests are rate-limited per user, and concurrent messages from the same user are serialized.
-- Ollama is the primary provider (`http://127.0.0.1:11434`, default model `qwen2.5:3b`). Provider changes and connection failures are written to host console logs. If Ollama fails, ASTRO uses Gemini; Gemini model fallback retries are bounded with exponential backoff. Configure Ollama and Gemini in `config.local.js`.
+- Google Gemini is ASTRO's only AI provider. Gemini model fallback retries are bounded with exponential backoff. Configure `gemini.apiKey` and model settings in `config.local.js` or the supported `ASTRO_GEMINI_*` startup variables.
 - Older local configuration values for retired Gemini 2.5 Flash models are automatically migrated to the current default.
 
 ## Conversational moderation
