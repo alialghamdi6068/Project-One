@@ -2,7 +2,7 @@ export function parseOwnerBotAction(content) {
   const text = String(content ?? "").trim();
   if (!text) return null;
 
-  if (/(?:اعرض|ورني|أرني|قائمة|list|show)\s*(?:ال)?بلاك\s*ليست|blacklist|(?:بلاك\s*ليست|blacklist)\s*(?:list|قائمة)/iu.test(text)) {
+  if (/(?:اعرض|ورني|أرني|قائمة|list|show)\s*(?:(?:ال)?بلاك\s*ليست|blacklist)|(?:(?:ال)?بلاك\s*ليست|blacklist)\s*(?:list|قائمة)/iu.test(text)) {
     return { action: "listBlacklist" };
   }
 
