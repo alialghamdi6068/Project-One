@@ -43,6 +43,24 @@ export const commandDefinitions = [
     return c;
   })(),
   (() => {
+    const c = new SlashCommandBuilder().setName("serveradmin").setDescription("Manage this server's ASTRO Server Admin list");
+    c.addSubcommand(s => s.setName("add").setDescription("Appoint a Server Admin")
+      .addUserOption(o => o.setName("user").setDescription("Server member").setRequired(true)));
+    c.addSubcommand(s => s.setName("remove").setDescription("Remove a Server Admin")
+      .addUserOption(o => o.setName("user").setDescription("Server member").setRequired(true)));
+    c.addSubcommand(s => s.setName("list").setDescription("List Server Admins"));
+    return c;
+  })(),
+  (() => {
+    const c = new SlashCommandBuilder().setName("servermanager").setDescription("Manage this server's Server Managers");
+    c.addSubcommand(s => s.setName("add").setDescription("Appoint a Server Manager")
+      .addUserOption(o => o.setName("user").setDescription("Server member").setRequired(true)));
+    c.addSubcommand(s => s.setName("remove").setDescription("Remove a Server Manager")
+      .addUserOption(o => o.setName("user").setDescription("Server member").setRequired(true)));
+    c.addSubcommand(s => s.setName("list").setDescription("List Server Managers"));
+    return c;
+  })(),
+  (() => {
     const c = new SlashCommandBuilder().setName("train").setDescription("Teach ASTRO knowledge and response style");
     c.addSubcommand(s => s.setName("add").setDescription("Add or update a training entry")
       .addStringOption(o => o.setName("name").setDescription("Training title").setRequired(true).setMaxLength(80))
