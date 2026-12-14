@@ -14,7 +14,7 @@ assert.equal(config.presence.text, "ASTRO • AI Assistant");
 assert.equal(config.presence.status, "dnd");
 
 const names = commandsJson.map(command => command.name).sort();
-assert.deepEqual(names, ["blacklist", "botadmin", "botmanager", "language", "maintenance", "plugin", "serveradmin", "serverblacklist", "servermanager", "servers", "setroom", "train", "diagnostics"]);
+assert.deepEqual(names, ["blacklist", "botadmin", "botmanager", "diagnostics", "language", "maintenance", "plugin", "serveradmin", "serverblacklist", "servermanager", "servers", "setroom", "train"]);
 
 const setRoom = commandsJson.find(command => command.name === "setroom");
 assert.equal(setRoom.default_member_permissions, "8");
