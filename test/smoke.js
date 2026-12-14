@@ -8,9 +8,13 @@ assert.equal(config.behavior.aiRateLimitMaxRequests, 5);
 assert.equal(config.gemini.model, "gemini-3.8-flash");
 assert.deepEqual(config.gemini.fallbackModels, ["gemini-3.5-flash-lite"]);
 assert.equal(config.presence.text, "ASTRO • AI Assistant");
+assert.equal(config.presence.status, "dnd");
 
 const names = commandsJson.map(command => command.name).sort();
 assert.deepEqual(names, ["blacklist", "botadmin", "botmanager", "language", "maintenance", "plugin", "serverblacklist", "servers", "setroom", "train"]);
+
+const setRoom = commandsJson.find(command => command.name === "setroom");
+assert.equal(setRoom.default_member_permissions, "8");
 
 const userBlacklist = commandsJson.find(command => command.name === "blacklist");
 assert.deepEqual(userBlacklist.options.map(option => option.name), ["add", "remove", "list"]);
