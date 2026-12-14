@@ -83,9 +83,9 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 - ASTRO asks for explicit confirmation in the same channel. Confirmation expires after 60 seconds and is bound to the same requester and server.
 - The server owner, requester, and ASTRO itself cannot be targeted by member actions. Discord bulk deletion cannot remove messages older than 14 days. Successful actions are privately reported to the configured owner.
 
-## Owner reports
+## Server activity logs
 
-ASTRO privately reports server joins/leaves, server name changes, channel creation/deletion/renames, role creation/deletion/important updates, member joins/leaves, and bans/unbans to the configured owner ID. Reports contain server and event metadata, not message contents or private conversations. Set behavior.ownerReports to false in config.local.js to disable them.
+Automatic server activity logs and private DMs about server joins/leaves, channel changes, role changes, member joins/leaves, and bans/unbans have been removed. ASTRO does not send these server activity reports to the owner.
 
 ## Runtime data
 
