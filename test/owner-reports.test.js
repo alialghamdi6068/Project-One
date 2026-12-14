@@ -44,11 +44,17 @@ test("guild event reports include server, channel, member, and ban metadata", ()
   client.emit("channelCreate", { guild, id: "22345678901234567", name: "general" });
   client.emit("guildMemberAdd", { guild, user: { id: "32345678901234567", tag: "Player#0001" } });
   client.emit("guildBanAdd", { guild, user: { id: "42345678901234567", tag: "BadActor#0001" } });
+  client.emit("roleUpdate",
+    { guild, id: "52345678901234567", name: "Moderator", hexColor: "#000000", permissions: { bitfield: 1n } },
+    { guild, id: "52345678901234567", name: "Moderator", hexColor: "#000000", permissions: { bitfield: 3n } }
+  );
 
-  assert.equal(sent.length, 4);
+  assert.equal(sent.length, 5);
   assert.match(sent[0].description, /VoidFlame/);
   assert.match(sent[0].description, /12345678901234567/);
   assert.match(sent[1].description, /#general/);
   assert.match(sent[2].description, /Player#0001/);
   assert.match(sent[3].description, /BadActor#0001/);
+  assert.equal(sent[4].title, "Role updated");
+  assert.match(sent[4].description, /Permissions: changed/);
 });
