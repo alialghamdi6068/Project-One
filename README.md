@@ -1,6 +1,6 @@
 # ASTRO — Discord AI
 
-ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private settings are stored in config.local.js, which is ignored by Git.
+ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private settings are stored in config.local.js, which is ignored by Git. ASTRO uses Discord Do Not Disturb status.
 
 ## Setup
 
@@ -37,6 +37,7 @@ Plugins run with the same Node.js process permissions as ASTRO and must be treat
 
 ## Commands
 
+- `/setroom channel:#channel` — Administrator only. Selects the AI channel independently for this server. ASTRO replies there without a mention; in other channels it replies only when mentioned.
 - /language set language:Arabic — Administrator only. Sets that server's command messages and embeds to Arabic.
 - /language set language:English — Administrator only. Sets that server's command messages and embeds to English.
 - /blacklist add user:@user duration:7d — Bot Owner, Bot Manager, or Bot Admin. Blocks a user. Leave duration empty for permanent.
@@ -53,7 +54,7 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 
 ## AI behavior
 
-- ASTRO replies in the channel selected with /setroom without needing a mention. In every other server channel, ASTRO replies when mentioned or when someone replies directly to one of its messages.
+- ASTRO replies in the channel selected with `/setroom` without needing a mention. Only server Administrators can change this setting, and each server has its own selected channel. In every other server channel, ASTRO replies only when directly mentioned.
 - Normal AI conversation automatically mirrors the user's language and dialect.
 - The command interface language is independent per server.
 - Conversation context is persisted in data/conversations.json.
