@@ -27,6 +27,8 @@ Commands:
 - `/blacklist` and `/serverblacklist` — Bot Owner, Bot Manager, or Bot Admin.
 - `/servers` — Bot Owner only.
 
+The verified developer and owner is Ali; ASTRO identifies Ali as its developer, not its creator.
+
 The Bot Owner is protected from being added to the user blacklist. Bot staff management commands are server-only; `/servers` remains available to the Bot Owner in DMs.
 
 ## Owner private controls
@@ -38,13 +40,20 @@ Only the verified Bot Owner can send these natural-language commands to ASTRO in
 
 These private commands affect ASTRO's user blacklist only; they do not grant server-management permissions.
 
-## Plugins
+## Skills and plugins
+
+Use `/skills add` to import a trusted Markdown `.md` skill from a direct HTTPS URL, `/skills remove` to remove it, and `/skills list` to view imported skills. Markdown skills are read as guidance only and never execute code. ASTRO can also read UTF-8 `.md` project files and text-based `.md` attachments.
 
 ASTRO automatically discovers top-level `.js` files in `plugins/` at startup. Each file exports a default plugin object with `name`, `version`, `description`, and `setup(api)`. Plugins can subscribe to Discord.js events and register slash commands without editing core files. Run `npm run deploy` after adding or changing plugin slash commands, then restart ASTRO. See [plugins/README.md](plugins/README.md) and the working [astrohello example](plugins/astrohello.js).
 
 Plugins run with the same Node.js process permissions as ASTRO and must be treated as trusted code. ASTRO does not download plugins or install dependencies automatically. A broken plugin is logged and skipped without preventing other plugins from loading.
 
 ## Commands
+
+- `/skills add url:<raw .md URL>` — Bot Owner or Bot Manager imports a Markdown skill.
+- `/skills remove name:<skill>` — removes an imported skill.
+- `/skills list` — lists imported skills.
+- `/invite` — displays a button that opens Discord’s server-install authorization page. The button requests Administrator permission for full server-management functionality; the inviter can review the request in Discord.
 
 - `/setroom channel:#channel` — Administrator only. Selects the AI channel independently for this server. ASTRO replies there without a mention; in other channels it replies only when mentioned.
 - /language set language:Arabic — Administrator only. Sets that server's command messages and embeds to Arabic.
@@ -62,6 +71,10 @@ Durations accept m (minutes), h (hours), or d (days), such as 10m, 2h, and 7d. L
 Server blacklist does not delete channels, roles, or member data. ASTRO leaves the blocked server and leaves again if invited while the blacklist is active. Removing the entry or letting it expire allows future invitations; it does not automatically rejoin.
 
 ## AI behavior
+
+- ASTRO only starts a server reply when directly mentioned, when a message replies to ASTRO, or in the configured AI channel. When addressed, it receives the replied-to message text and readable embed fields as context.
+- ASTRO receives public Discord profile details for the current speaker and the author of a replied-to message (username, display name, account creation date, server nickname, join date, visible roles, and avatar/banner URLs when available). It does not access private account data.
+- ASTRO can inspect supported UTF-8 text attachments, including `.md`, `.txt`, `.json`, `.js`, `.ts`, `.yml`, `.yaml`, `.log`, and `.csv`, within the 256 KB per-file limit.
 
 - ASTRO replies in the channel selected with `/setroom` without needing a mention. Only server Administrators can change this setting, and each server has its own selected channel. In every other server channel, ASTRO replies only when directly mentioned.
 - Normal AI conversation automatically mirrors the user's language and dialect.
