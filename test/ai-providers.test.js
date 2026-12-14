@@ -64,3 +64,30 @@ test("reports an empty SDK response as a provider failure", async () => {
     /empty response/
   );
 });
+
+test("applies a bounded timeout to Ollama SDK fetch requests", async () => {
+  const { createTimeoutFetch } = await import("../src/ai-providers.js");
+  let observedSignal;
+  const fetchWithTimeout = createTimeoutFetch(1000, (_url, init) => {
+    observedSignal = init.signal;
+    return new Promise((resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(init.signal.reason), { once: true });
+    });
+  });
+  await assert.rejects(fetchWithTimeout("http://ollama.internal/api/chat"), error => error.name === "TimeoutError");
+  assert.equal(observedSignal.aborted, true);
+});
+
+test("preserves an upstream abort signal when adding the Ollama timeout", async () => {
+  const { createTimeoutFetch } = await import("../src/ai-providers.js");
+  const controller = new AbortController();
+  let observedSignal;
+  const fetchWithTimeout = createTimeoutFetch(10000, (_url, init) => {
+    observedSignal = init.signal;
+    return Promise.resolve(new Response("ok"));
+  });
+  await fetchWithTimeout("http://ollama.internal/api/chat", { signal: controller.signal });
+  assert.ok(observedSignal);
+  controller.abort();
+  assert.equal(observedSignal.aborted, true);
+});
