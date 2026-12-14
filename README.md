@@ -6,7 +6,7 @@ ASTRO is a multilingual Discord AI assistant that uses local Ollama as its prima
 
 1. Install Node.js 20.11 or newer.
 2. Copy config.example.js to config.local.js, then fill discord.token and discord.clientId. Add gemini.apiKey to enable cloud fallback. config.local.js is ignored by Git and must never be committed.
-3. Run Ollama on the same host as ASTRO, download the configured model (default `qwen2.5:3b`), and keep its local API at `http://127.0.0.1:11434`. If Ollama is unavailable, ASTRO logs the failure and falls back to Gemini.
+3. Install and run the Ollama server/runtime where it is reachable from ASTRO, then download the configured model (default `qwen2.5:3b`). ASTRO uses the official `ollama` JavaScript SDK (`ollama` npm package) as its Node.js client. Set `ollama.baseUrl` in `config.local.js` to the server address reachable **from inside the bot container**. `127.0.0.1` refers to the bot container itself; it works only when Ollama runs inside that same container. If Ollama runs on the host or another container, use the private hostname/IP and port provided by your hosting provider. If the endpoint or model is unavailable, ASTRO logs the failure and falls back to Gemini.
 4. Enable Message Content Intent and Server Members Intent in the Discord Developer Portal. Server Members Intent is needed for join/leave owner reports.
 5. Invite ASTRO with View Channels, Send Messages, Read Message History, Use Application Commands, Ban Members, Kick Members, Moderate Members, Manage Messages, and the required server events. Grant only the permissions you intend ASTRO to use.
 6. Run npm install.
