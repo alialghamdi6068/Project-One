@@ -33,6 +33,7 @@ export const commandDefinitions = [
     return c;
   })(),
   new SlashCommandBuilder().setName("servers").setDescription("List ASTRO servers (owner only)"),
+  new SlashCommandBuilder().setName("diagnostics").setDescription("Send the owner a project file issue report (owner only)"),
   (() => {
     const c = new SlashCommandBuilder().setName("botmanager").setDescription("Owner-only ASTRO bot manager access");
     c.addSubcommand(s => s.setName("add").setDescription("Add a bot manager")
