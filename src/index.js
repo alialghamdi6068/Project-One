@@ -24,7 +24,6 @@ import { importMarkdownSkill, listMarkdownSkills, removeMarkdownSkill, buildMark
 import { createOwnerReporter, registerGuildReports } from "./owner-reports.js";
 import { normalizeBotPresence, buildDiscordPresence } from "./bot-presence.js";
 import { parseOwnerBotAction } from "./owner-bot-actions.js";
-import { addServerAccess, removeServerAccess, normalizeServerAccess, canManageServerAdminList, canUseServerAdministration } from "./server-access.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -644,75 +643,6 @@ async function onDiagnostics(interaction) {
   }
 }
 
-function getServerAccess(guildId) {
-  return normalizeServerAccess(guildSettings[guildId]?.serverAccess);
-}
-
-function saveServerAccess(guildId, access) {
-  guildSettings[guildId] ??= {};
-  guildSettings[guildId].serverAccess = normalizeServerAccess(access);
-  saveJson(dataFiles.guilds, guildSettings);
-}
-
-async function onServerAdmin(interaction) {
-  const guild = interaction.guild;
-  if (!guild) return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
-  const access = getServerAccess(guild.id);
-  if (!canManageServerAdminList(access, interaction.user.id, guild.ownerId)) {
-    return interaction.reply({ content: "قائمة Server Admins يديرها مالك السيرفر أو Server Manager المعتمد فقط.", ephemeral: true });
-  }
-
-  const sub = interaction.options.getSubcommand();
-  if (sub === "add" || sub === "remove") {
-    const user = interaction.options.getUser("user", true);
-    if (sub === "add" && interaction.user.id !== guild.ownerId && user.id === interaction.user.id) {
-      return interaction.reply({ content: "Server Manager ما يقدر يعيّن نفسه Server Admin.", ephemeral: true });
-    }
-    if (sub === "add") {
-      const member = await guild.members.fetch(user.id).catch(() => null);
-      if (!member) return interaction.reply({ content: "لازم يكون العضو موجود داخل السيرفر.", ephemeral: true });
-    }
-    const result = sub === "add"
-      ? addServerAccess(access, "admin", user.id, guild.ownerId)
-      : removeServerAccess(access, "admin", user.id);
-    if (!result.changed) return interaction.reply({ content: "ما تغير شيء. تأكد من العضو وصلاحيته الحالية.", ephemeral: true });
-    saveServerAccess(guild.id, result.access);
-    void reportOwnerChange("Server Admin list updated", "Server: " + guild.name + " (" + guild.id + ")\nAction: " + sub + "\nUser: " + user.tag + " (" + user.id + ")\nBy: " + interaction.user.tag + " (" + interaction.user.id + ")");
-    return interaction.reply({ content: sub === "add" ? "تم تعيين " + user.tag + " كـ Server Admin." : "تمت إزالة " + user.tag + " من Server Admins.", ephemeral: true });
-  }
-
-  const admins = access.admins.length ? access.admins.map(id => "<@" + id + ">").join("\n") : "ما فيه Server Admins معيّنين.";
-  return interaction.reply({ content: "**Server Admins**\n" + admins, ephemeral: true, allowedMentions: { parse: [] } });
-}
-
-async function onServerManager(interaction) {
-  const guild = interaction.guild;
-  if (!guild) return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
-  if (interaction.user.id !== guild.ownerId) {
-    return interaction.reply({ content: "مالك السيرفر فقط يقدر يعيّن أو يشيل Server Managers.", ephemeral: true });
-  }
-
-  const access = getServerAccess(guild.id);
-  const sub = interaction.options.getSubcommand();
-  if (sub === "add" || sub === "remove") {
-    const user = interaction.options.getUser("user", true);
-    if (sub === "add") {
-      const member = await guild.members.fetch(user.id).catch(() => null);
-      if (!member) return interaction.reply({ content: "لازم يكون العضو موجود داخل السيرفر.", ephemeral: true });
-    }
-    const result = sub === "add"
-      ? addServerAccess(access, "manager", user.id, guild.ownerId)
-      : removeServerAccess(access, "manager", user.id);
-    if (!result.changed) return interaction.reply({ content: "ما تغير شيء. تأكد من العضو وصلاحيته الحالية.", ephemeral: true });
-    saveServerAccess(guild.id, result.access);
-    void reportOwnerChange("Server Manager list updated", "Server: " + guild.name + " (" + guild.id + ")\nAction: " + sub + "\nUser: " + user.tag + " (" + user.id + ")\nBy: " + interaction.user.tag + " (" + interaction.user.id + ")");
-    return interaction.reply({ content: sub === "add" ? "تم تعيين " + user.tag + " كـ Server Manager." : "تمت إزالة " + user.tag + " من Server Managers.", ephemeral: true });
-  }
-
-  const managers = access.managers.length ? access.managers.map(id => "<@" + id + ">").join("\n") : "ما فيه Server Managers معيّنين.";
-  return interaction.reply({ content: "**Server Managers**\n" + managers, ephemeral: true, allowedMentions: { parse: [] } });
-}
-
 async function handleOwnerPrivateCommand(message) {
   const action = parseOwnerBotAction(message.content);
   if (!action) return false;
@@ -766,7 +696,7 @@ async function handleOwnerPrivateCommand(message) {
 client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
-    const guildOnlyCommands = new Set(["setroom", "language", "blacklist", "serverblacklist", "botmanager", "botadmin", "serveradmin", "servermanager", "train", "maintenance", "plugin"]);
+    const guildOnlyCommands = new Set(["setroom", "language", "blacklist", "serverblacklist", "botmanager", "botadmin", "train", "maintenance", "plugin"]);
     if (!interaction.guildId && guildOnlyCommands.has(interaction.commandName)) {
       return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
     }
@@ -795,8 +725,6 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === "presence") return await onBotPresence(interaction);
     if (interaction.commandName === "botmanager") return await onBotManager(interaction);
     if (interaction.commandName === "botadmin") return await onBotAdmin(interaction);
-    if (interaction.commandName === "serveradmin") return await onServerAdmin(interaction);
-    if (interaction.commandName === "servermanager") return await onServerManager(interaction);
     if (interaction.commandName === "train") return await onTrain(interaction);
     if (interaction.commandName === "plugin") return await onMarkdownPlugin(interaction);
     if (interaction.commandName === "maintenance") return await onMaintenance(interaction);
@@ -825,13 +753,8 @@ async function handleConversationalModeration(message) {
   async function resolveAndValidate(action, requester, botMember) {
     const permission = permissionForAction(action.action);
     const isGuildOwner = Boolean(requester && requester.id === message.guild.ownerId);
-    const serverAccess = getServerAccess(message.guildId);
-    const isAppointedServerAdmin = Boolean(requester && canUseServerAdministration(serverAccess, requester.id, message.guild.ownerId));
-    if (!permission || !requester || (!isGuildOwner && !isAppointedServerAdmin)) {
-      return { error: "ما عندك صلاحية Server Admin في السيرفر ذا. مالك السيرفر يقدر يضيفك باستخدام /serveradmin." };
-    }
-    if (!isGuildOwner && !requester.permissions.has(permission)) {
-      return { error: "تحتاج صلاحية Discord المناسبة لهالإجراء، مثل Manage Channels أو Ban Members." };
+    if (!permission || !requester || (!isGuildOwner && !requester.permissions.has(permission))) {
+      return { error: "ما عندك صلاحية Discord المطلوبة لهالإجراء. تحتاج الصلاحية المناسبة أو Administrator." };
     }
     if (!botMember?.permissions.has(permission)) {
       return { error: "أنا ما عندي صلاحية Discord المطلوبة في السيرفر ذا." };
@@ -1021,9 +944,9 @@ async function askAstro(message) {
     "SELF-KNOWLEDGE — answer questions about your identity and features confidently and accurately:",
     "- You are ASTRO, a Discord AI assistant. You can chat in servers and direct messages, help with programming, writing, translation, explanations, and image understanding when an image is successfully provided to you.",
     "- In each server, an Administrator chooses your no-mention chat channel with /setroom. In that selected channel, you can reply without being mentioned. In other server channels, reply only when a user directly mentions you. Each server's selected channel is independent.",
-    "- You support these slash commands: /presence set|clear (ASTRO owner changes only the bot account activity and online status); /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /plugin (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM); /serveradmin (server owner or appointed Server Manager manages that server’s Server Admin list); /servermanager (that server’s owner appoints Server Managers). Never promise a command option that is not actually available.",
+    "- You support these slash commands: /presence set|clear (ASTRO owner changes only the bot account activity and online status); /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /plugin (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM). Never promise a command option that is not actually available.",
     "- In a private DM with the verified owner, you can add a user to ASTRO’s blacklist with «حطه بلاك ليست @user», remove a user with «شيله من البلاك ليست @user», or show the list with «ورني البلاك ليست». These commands affect ASTRO user access only.",
-    "- You can perform a limited set of conversational moderation actions only for the Discord server owner or a Server Admin appointed in that same server. The requester must have the matching Discord permission, ASTRO must have it too, and role hierarchy checks and confirmation apply where implemented. A Server Manager can manage only that server’s Server Admin list; they do not automatically get server moderation powers. ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
+    "- You can perform supported conversational moderation actions when the requester is the Discord server owner or has the matching Discord permission in that server. A Discord Administrator has all Discord permissions; ASTRO still checks its own permissions, role hierarchy, target validity, and confirmation. ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
     "- Supported actions include ban, unban, kick, timeout, remove timeout, delete up to 100 recent messages, create/delete/rename channels, lock/unlock channels, set slowmode, create/delete roles, add/remove roles, and change nicknames.",
     "- You are not an unrestricted server administrator. You cannot promise to control every Discord setting, access private information, read messages in channels you cannot access, bypass Discord permissions, or guarantee an action without the required permissions and successful execution.",
     "- You keep conversation context separately for each user in each server (and separately for DMs). You may use knowledge/style entries added through /train. Do not claim perfect or unlimited memory.",
