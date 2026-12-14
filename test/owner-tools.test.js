@@ -32,6 +32,7 @@ test("owner project audit intent understands natural Saudi phrasing and typos", 
     "شيك على الكود وعلمني وش فيه اخطاء",
     "راجع المشروع وقل لي العيوب",
     "وش المشاكل الموجوده في مشروعك؟",
+    "يا استرووو شففف ملفاتك وطلععع المشاكل",
     "audit the project and report bugs"
   ]) {
     assert.deepEqual(parseOwnerFileRequest(phrase), { action: "audit" }, phrase);
