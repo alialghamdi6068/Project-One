@@ -21,6 +21,7 @@ import { normalizeMaintenance, canUseDuringMaintenance } from "./maintenance.js"
 import { importMarkdownSkill, listMarkdownSkills, removeMarkdownSkill, buildMarkdownSkillContext } from "./markdown-plugins.js";
 import { createOwnerReporter, registerGuildReports } from "./owner-reports.js";
 import { parseOwnerBotAction } from "./owner-bot-actions.js";
+import { addServerAccess, removeServerAccess, normalizeServerAccess, canManageServerAdminList, canUseServerAdministration } from "./server-access.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -618,6 +619,72 @@ async function onServers(interaction) {
   });
 }
 
+function getServerAccess(guildId) {
+  return normalizeServerAccess(guildSettings[guildId]?.serverAccess);
+}
+
+function saveServerAccess(guildId, access) {
+  guildSettings[guildId] ??= {};
+  guildSettings[guildId].serverAccess = normalizeServerAccess(access);
+  saveJson(dataFiles.guilds, guildSettings);
+}
+
+async function onServerAdmin(interaction) {
+  const guild = interaction.guild;
+  if (!guild) return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
+  const access = getServerAccess(guild.id);
+  if (!canManageServerAdminList(access, interaction.user.id, guild.ownerId)) {
+    return interaction.reply({ content: "قائمة Server Admins يديرها مالك السيرفر أو Server Manager المعتمد فقط.", ephemeral: true });
+  }
+
+  const sub = interaction.options.getSubcommand();
+  if (sub === "add" || sub === "remove") {
+    const user = interaction.options.getUser("user", true);
+    if (sub === "add") {
+      const member = await guild.members.fetch(user.id).catch(() => null);
+      if (!member) return interaction.reply({ content: "لازم يكون العضو موجود داخل السيرفر.", ephemeral: true });
+    }
+    const result = sub === "add"
+      ? addServerAccess(access, "admin", user.id, guild.ownerId)
+      : removeServerAccess(access, "admin", user.id);
+    if (!result.changed) return interaction.reply({ content: "ما تغير شيء. تأكد من العضو وصلاحيته الحالية.", ephemeral: true });
+    saveServerAccess(guild.id, result.access);
+    void reportOwnerChange("Server Admin list updated", "Server: " + guild.name + " (" + guild.id + ")\nAction: " + sub + "\nUser: " + user.tag + " (" + user.id + ")\nBy: " + interaction.user.tag + " (" + interaction.user.id + ")");
+    return interaction.reply({ content: sub === "add" ? "تم تعيين " + user.tag + " كـ Server Admin." : "تمت إزالة " + user.tag + " من Server Admins.", ephemeral: true });
+  }
+
+  const admins = access.admins.length ? access.admins.map(id => "<@" + id + ">").join("\n") : "ما فيه Server Admins معيّنين.";
+  return interaction.reply({ content: "**Server Admins**\n" + admins, ephemeral: true, allowedMentions: { parse: [] } });
+}
+
+async function onServerManager(interaction) {
+  const guild = interaction.guild;
+  if (!guild) return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
+  if (interaction.user.id !== guild.ownerId) {
+    return interaction.reply({ content: "مالك السيرفر فقط يقدر يعيّن أو يشيل Server Managers.", ephemeral: true });
+  }
+
+  const access = getServerAccess(guild.id);
+  const sub = interaction.options.getSubcommand();
+  if (sub === "add" || sub === "remove") {
+    const user = interaction.options.getUser("user", true);
+    if (sub === "add") {
+      const member = await guild.members.fetch(user.id).catch(() => null);
+      if (!member) return interaction.reply({ content: "لازم يكون العضو موجود داخل السيرفر.", ephemeral: true });
+    }
+    const result = sub === "add"
+      ? addServerAccess(access, "manager", user.id, guild.ownerId)
+      : removeServerAccess(access, "manager", user.id);
+    if (!result.changed) return interaction.reply({ content: "ما تغير شيء. تأكد من العضو وصلاحيته الحالية.", ephemeral: true });
+    saveServerAccess(guild.id, result.access);
+    void reportOwnerChange("Server Manager list updated", "Server: " + guild.name + " (" + guild.id + ")\nAction: " + sub + "\nUser: " + user.tag + " (" + user.id + ")\nBy: " + interaction.user.tag + " (" + interaction.user.id + ")");
+    return interaction.reply({ content: sub === "add" ? "تم تعيين " + user.tag + " كـ Server Manager." : "تمت إزالة " + user.tag + " من Server Managers.", ephemeral: true });
+  }
+
+  const managers = access.managers.length ? access.managers.map(id => "<@" + id + ">").join("\n") : "ما فيه Server Managers معيّنين.";
+  return interaction.reply({ content: "**Server Managers**\n" + managers, ephemeral: true, allowedMentions: { parse: [] } });
+}
+
 async function handleOwnerPrivateCommand(message) {
   const action = parseOwnerBotAction(message.content);
   if (!action) return false;
@@ -671,7 +738,7 @@ async function handleOwnerPrivateCommand(message) {
 client.on(Events.InteractionCreate, async interaction => {
   if (!interaction.isChatInputCommand()) return;
   try {
-    const guildOnlyCommands = new Set(["setroom", "language", "blacklist", "serverblacklist", "botmanager", "botadmin", "train", "maintenance", "plugin"]);
+    const guildOnlyCommands = new Set(["setroom", "language", "blacklist", "serverblacklist", "botmanager", "botadmin", "serveradmin", "servermanager", "train", "maintenance", "plugin"]);
     if (!interaction.guildId && guildOnlyCommands.has(interaction.commandName)) {
       return interaction.reply({ content: "Use this command inside a server.", ephemeral: true });
     }
@@ -698,6 +765,8 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === "servers") return await onServers(interaction);
     if (interaction.commandName === "botmanager") return await onBotManager(interaction);
     if (interaction.commandName === "botadmin") return await onBotAdmin(interaction);
+    if (interaction.commandName === "serveradmin") return await onServerAdmin(interaction);
+    if (interaction.commandName === "servermanager") return await onServerManager(interaction);
     if (interaction.commandName === "train") return await onTrain(interaction);
     if (interaction.commandName === "plugin") return await onMarkdownPlugin(interaction);
     if (interaction.commandName === "maintenance") return await onMaintenance(interaction);
@@ -725,8 +794,14 @@ async function handleConversationalModeration(message) {
 
   async function resolveAndValidate(action, requester, botMember) {
     const permission = permissionForAction(action.action);
-    if (!permission || !requester || (!owner(message.author.id) && requester.id !== message.guild.ownerId && !requester.permissions.has(permission))) {
-      return { error: "ما عندك صلاحية Discord المطلوبة لهالإجراء." };
+    const isGuildOwner = Boolean(requester && requester.id === message.guild.ownerId);
+    const serverAccess = getServerAccess(message.guildId);
+    const isAppointedServerAdmin = Boolean(requester && canUseServerAdministration(serverAccess, requester.id, message.guild.ownerId));
+    if (!permission || !requester || (!isGuildOwner && !isAppointedServerAdmin)) {
+      return { error: "ما عندك صلاحية Server Admin في السيرفر ذا. مالك السيرفر يقدر يضيفك باستخدام /serveradmin." };
+    }
+    if (!isGuildOwner && !requester.permissions.has(permission)) {
+      return { error: "تحتاج صلاحية Discord المناسبة لهالإجراء، مثل Manage Channels أو Ban Members." };
     }
     if (!botMember?.permissions.has(permission)) {
       return { error: "أنا ما عندي صلاحية Discord المطلوبة في السيرفر ذا." };
@@ -742,14 +817,14 @@ async function handleConversationalModeration(message) {
       if ([message.guild.ownerId, message.author.id, client.user.id].includes(target.id)) {
         return { error: "ما أقدر أنفذ الإجراء على مالك السيرفر أو عليك أو على نفسي." };
       }
-      if ((!owner(message.author.id) && !hasStrictlyHigherRole(requester, target, message.guild.ownerId)) || !hasStrictlyHigherRole(botMember, target, message.guild.ownerId)) {
+      if ((!isGuildOwner && !hasStrictlyHigherRole(requester, target, message.guild.ownerId)) || !hasStrictlyHigherRole(botMember, target, message.guild.ownerId)) {
         return { error: "ترتيب رتبتك ورتبتي لازم يكون أعلى من رتبة العضو المستهدف." };
       }
     }
     if (action.roleId) {
       role = await message.guild.roles.fetch(action.roleId).catch(() => null);
       if (!role || role.managed || role.id === message.guild.id) return { error: "الرتبة غير موجودة أو ما أقدر أعدلها." };
-      if ((!owner(message.author.id) && requester.id !== message.guild.ownerId && requester.roles.highest.comparePositionTo(role) <= 0) || botMember.roles.highest.comparePositionTo(role) <= 0) {
+      if ((!isGuildOwner && requester.roles.highest.comparePositionTo(role) <= 0) || botMember.roles.highest.comparePositionTo(role) <= 0) {
         return { error: "لازم رتبتك ورتبتي تكون أعلى من الرتبة المطلوب تعديلها." };
       }
     }
