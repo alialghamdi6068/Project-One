@@ -30,15 +30,6 @@ Commands:
 
 The Bot Owner is protected from being added to the user blacklist. Bot staff management commands are server-only; `/servers` remains available to the Bot Owner in DMs.
 
-## Server-scoped staff
-
-Each Discord server has its own Server Admin and Server Manager list, stored with that server's settings:
-- The Discord Server Owner or a Server Manager appointed in that server uses `/serveradmin add|remove|list` to manage Server Admins. A Server Manager cannot appoint themselves.
-- The Server Owner uses `/servermanager add|remove|list` to appoint or remove Server Managers.
-- A Server Manager appointed in that server can manage only that server's Server Admin list. They cannot change ASTRO's global settings, global Bot Admins, or ASTRO's bot blacklist.
-- Server Admins can ask ASTRO naturally to perform supported server actions. They must also have the matching Discord permission for the requested action, and ASTRO must have that permission and a sufficiently high role.
-- ASTRO's Bot Owner is not automatically the owner or an administrator of every Discord server. Server ownership and permissions remain separate for each server.
-
 ## Owner private controls
 
 Only the verified Bot Owner can send these natural-language commands to ASTRO in a direct message:
@@ -88,7 +79,7 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 
 ## Conversational moderation
 
-- In any channel where ASTRO is mentioned or directly replied to, or in the channel selected with /setroom, the server owner or an appointed Server Admin can ask ASTRO naturally to perform supported server actions. The requester must be the server owner or on that server’s Server Admin list and must have the matching Discord permission. ASTRO must also have the matching permission.
+- In any channel where ASTRO is mentioned or directly replied to, or in the channel selected with /setroom, the server owner or a member with the matching Discord permission can ask ASTRO naturally to perform supported server actions. A Discord Administrator has all Discord permissions. ASTRO must also have the matching permission.
 - Both role hierarchies must be above the target for member actions; the server owner is exempt from the requester-side hierarchy check.
 - ASTRO asks for explicit confirmation in the same channel. Confirmation expires after 60 seconds and is bound to the same requester and server.
 - The server owner, requester, and ASTRO itself cannot be targeted by member actions. Discord bulk deletion cannot remove messages older than 14 days. Successful actions are privately reported to the configured owner.
