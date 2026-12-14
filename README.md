@@ -127,6 +127,6 @@ The default API is disabled. It will not start until `astroApi.enabled` is set t
 
 The optional npm run presence companion is separate from the bot account and requires the official Discord desktop app. It does not use a personal account token. Configure its application and asset keys in config.local.js only if you still use the companion.
 
-Use `/train add` with category `Programming` to teach ASTRO coding standards, preferred libraries, architecture rules, and project conventions. Training entries are saved in `data/training.json` and injected into future AI context; they do not modify source files by themselves.
+ASTRO also has a built-in programming mentor curriculum that is active in every AI request. It covers JavaScript, TypeScript, Python, Java, C#, C/C++, Rust, Go, HTML/CSS, SQL, Git, algorithms, backend and web APIs, databases, security, testing, debugging, Discord.js, and Minecraft Paper plugin development. It follows a practical debugging and testing workflow, adapts extra guidance to the current task, and must never claim unverified code execution. Use `/train add` with category `Programming` to add your own coding standards, preferred libraries, architecture rules, and project conventions on top of this built-in curriculum. Training entries are saved in `data/training.json` and injected into future AI context; they do not modify source files by themselves.
 
 The tracked config.js loads the public defaults from config.example.js and merges your ignored config.local.js overrides. Never commit real tokens or API keys.
