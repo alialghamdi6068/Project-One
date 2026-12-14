@@ -39,8 +39,26 @@ const ownerId = "1293157778030071920";
 if (String(config.discord.ownerId ?? "").trim() !== ownerId) {
   console.warn("[ASTRO] config.discord.ownerId differs from the verified owner ID; using the verified owner account.");
 }
-const dataDir = path.resolve("data");
+const projectDataDir = path.resolve("data");
+const dataDir = path.resolve(process.env.ASTRO_DATA_DIR || projectDataDir);
+const skillsDir = path.join(dataDir, "skills");
 fs.mkdirSync(dataDir, { recursive: true });
+
+// One-time, non-destructive migration from the old in-repository data folders.
+// Existing destination files are never overwritten.
+if (dataDir !== projectDataDir && fs.existsSync(projectDataDir)) {
+  fs.cpSync(projectDataDir, dataDir, { recursive: true, force: false, errorOnExist: false });
+}
+const legacySkillsDir = path.resolve("plugins/skills");
+if (skillsDir !== legacySkillsDir && fs.existsSync(legacySkillsDir)) {
+  fs.mkdirSync(skillsDir, { recursive: true });
+  for (const entry of fs.readdirSync(legacySkillsDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+    const source = path.join(legacySkillsDir, entry.name);
+    const destination = path.join(skillsDir, entry.name);
+    if (!fs.existsSync(destination)) fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL);
+  }
+}
 const dataFiles = {
   users: path.join(dataDir, "blacklist-users.json"),
   servers: path.join(dataDir, "blacklist-servers.json"),
@@ -590,14 +608,14 @@ async function onMarkdownSkills(interaction) {
   const sub = interaction.options.getSubcommand();
   if (sub === "add") {
     await interaction.deferReply({ ephemeral: true });
-    const result = await importMarkdownSkill(interaction.options.getString("url", true));
+    const result = await importMarkdownSkill(interaction.options.getString("url", true), skillsDir);
     return interaction.editReply("تم استيراد مهارة Markdown **" + result.name + "**. بتدخل كسياق مساعد، وما تشغّل كود JavaScript.");
   }
   if (sub === "remove") {
-    const name = await removeMarkdownSkill(interaction.options.getString("name", true));
+    const name = await removeMarkdownSkill(interaction.options.getString("name", true), skillsDir);
     return interaction.reply({ content: "تم حذف المهارة **" + name + "**.", ephemeral: true });
   }
-  const skills = await listMarkdownSkills();
+  const skills = await listMarkdownSkills(skillsDir);
   return interaction.reply({
     content: skills.length ? skills.map(x => "**" + x.name + "** — " + x.description).join("\n").slice(0, 1800) : "ما فيه مهارات Markdown مستوردة.",
     ephemeral: true
@@ -940,7 +958,7 @@ async function askAstro(message, referencedMessage = null) {
     ? getOwnerProjectContext(ownerFileRequest) : "";
 
   const trainingContext = buildTrainingContext(trainingEntries, message.author.id);
-  const markdownSkills = await buildMarkdownSkillContext();
+  const markdownSkills = await buildMarkdownSkillContext(skillsDir);
   const rules = [
     "You are ASTRO (pronounced Astro), a public Discord AI assistant developed and owned by Ali (Ali alghamdi). Your identity is ASTRO; Ali is your developer and owner, not your creator. When asked who developed you, say Ali is your developer. Never describe Ali as your creator or claim that he created you. Do not claim to be human or to have feelings, consciousness, or experiences.",
     "SELF-KNOWLEDGE — answer questions about your identity and features confidently and accurately:",
