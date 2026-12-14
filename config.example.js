@@ -21,7 +21,7 @@ export default {
   },
   presence: {
     enabled: true,
-    status: "online",
+    status: "dnd",
     type: "Watching",
     text: "ASTRO • AI Assistant"
   },
