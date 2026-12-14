@@ -8,7 +8,7 @@
     "start": "node src/index.js",
     "deploy": "node src/deploy-commands.js",
     "presence": "node src/desktop-presence.js",
-    "check": "node --check src/ai-resilience.js && node --check src/presence-api.js && node --check src/index.js && node --check src/markdown-plugins.js && node --check src/server-actions.js && node --check src/bot-access.js && node --check src/moderation.js && node --check src/storage.js && node --check src/training.js && node --check src/maintenance.js && node --check src/owner-tools.js && node --check src/file-manager.js && node --check src/commands.js && node --check src/plugin-registry.js && node --check src/deploy-commands.js && node --check src/desktop-presence.js && node --check config.js && node --check config.example.js",
+    "check": "node --check src/ai-resilience.js && node --check src/presence-api.js && node --check src/index.js && node --check src/markdown-plugins.js && node --check src/owner-reports.js && node --check src/server-actions.js && node --check src/bot-access.js && node --check src/moderation.js && node --check src/storage.js && node --check src/training.js && node --check src/maintenance.js && node --check src/owner-tools.js && node --check src/file-manager.js && node --check src/commands.js && node --check src/plugin-registry.js && node --check src/deploy-commands.js && node --check src/desktop-presence.js && node --check config.js && node --check config.example.js",
     "test": "node --test test/*.test.js && node test/smoke.js"
   },
   "engines": {
