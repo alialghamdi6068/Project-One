@@ -1,3 +1,5 @@
+import { Ollama } from "ollama";
+
 export function safeErrorMessage(error) {
   const message = String(error?.message || error || "Unknown error");
   return message.replace(/(api[_-]?key|token|authorization)(\s*[:=]\s*)[^\s,;]+/ig, "$1$2[redacted]").slice(0, 240);
@@ -24,17 +26,15 @@ export async function generateWithProviderFallback({ generateOllama, generateGem
   }
 }
 
-export async function generateOllamaChat({ baseUrl, model, messages, timeoutMs = 120000, fetchImpl = fetch }) {
-  const endpoint = String(baseUrl || "http://127.0.0.1:11434").replace(/\/+$/, "") + "/api/chat";
-  const response = await fetchImpl(endpoint, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model, messages, stream: false }),
-    signal: AbortSignal.timeout(Math.max(1000, Math.min(300000, Number(timeoutMs) || 120000)))
+export async function generateOllamaChat({ baseUrl, model, messages, client }) {
+  const host = String(baseUrl || "http://127.0.0.1:11434").replace(/\/+$/, "");
+  const ollama = client || new Ollama({ host });
+  const response = await ollama.chat({
+    model,
+    messages,
+    stream: false
   });
-  if (!response.ok) throw new Error("Ollama HTTP " + response.status + ": " + (await response.text()).slice(0, 180));
-  const payload = await response.json();
-  const text = String(payload?.message?.content || "").trim();
+  const text = String(response?.message?.content || "").trim();
   if (!text) throw new Error("Ollama returned an empty response.");
-  return { text, model: payload.model || model };
+  return { text, model: response.model || model };
 }
