@@ -17,6 +17,9 @@ export function serializeDiscordEmbed(embed) {
   }
   if (embed.footer?.text) parts.push("Footer: " + clean(embed.footer.text, 256));
   if (embed.url) parts.push("URL: " + clean(embed.url, 500));
+  if (embed.image?.url) parts.push("Image URL: " + clean(embed.image.url, 500));
+  if (embed.thumbnail?.url) parts.push("Thumbnail URL: " + clean(embed.thumbnail.url, 500));
+  if (embed.video?.url) parts.push("Video URL: " + clean(embed.video.url, 500));
   return parts.join("\n");
 }
 
