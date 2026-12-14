@@ -7,6 +7,10 @@ test("parses conversational moderation and requires a mention", () => {
   assert.deepEqual(parseServerAction("بند <@12345678901234567>"), { action: "ban", targetId: "12345678901234567" });
   assert.equal(parseServerAction("بند فلان"), null);
   assert.deepEqual(parseServerAction("احذف آخر 25 رسالة"), { action: "purge", count: 25 });
+  assert.deepEqual(parseServerAction("احذف الرسالة", "12345678901234567", [], "12345678901234569"), {
+    action: "messageDelete", messageId: "12345678901234569"
+  });
+  assert.equal(parseServerAction("احذف الرسالة", "12345678901234567"), null);
 });
 
 test("parses channel and role administration from natural language", () => {
@@ -20,6 +24,7 @@ test("parses channel and role administration from natural language", () => {
 test("maps every action to a Discord permission", () => {
   assert.equal(permissionForAction("ban"), PermissionsBitField.Flags.BanMembers);
   assert.equal(permissionForAction("channelCreate"), PermissionsBitField.Flags.ManageChannels);
+  assert.equal(permissionForAction("messageDelete"), PermissionsBitField.Flags.ManageMessages);
   assert.equal(permissionForAction("roleAdd"), PermissionsBitField.Flags.ManageRoles);
   assert.equal(permissionForAction("unknown"), null);
 });
