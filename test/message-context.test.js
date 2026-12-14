@@ -15,12 +15,12 @@ test("serializes embed titles, descriptions, fields, footer and author as readab
     description: "Be kind",
     author: { name: "Moderator" },
     fields: [{ name: "Spam", value: "Not allowed", inline: false }],
-    footer: { text: "Server rules" }
+    footer: { text: "Server rules" },\n    image: { url: "https://cdn.example/image.png" }
   });
   assert.match(text, /Rules/);
   assert.match(text, /Be kind/);
   assert.match(text, /Spam: Not allowed/);
-  assert.match(text, /Server rules/);
+  assert.match(text, /Server rules/);\n  assert.match(text, /https:\\/\\/cdn\\.example\\/image\\.png/);
 });
 
 test("builds public Discord profile context without exposing private account data", () => {
@@ -32,4 +32,20 @@ test("builds public Discord profile context without exposing private account dat
   assert.match(text, /Ali A/);
   assert.match(text, /Member/);
   assert.doesNotMatch(text, /email|password|token/i);
+});
+
+test("includes the replied-to message text and its embed content", async () => {
+  const { buildDiscordMessageContext } = await import("../src/message-context.js");
+  const text = buildDiscordMessageContext({
+    message: { embeds: [] },
+    referencedMessage: {
+      author: { tag: "Member#1234" },
+      content: "What does this announcement mean?",
+      embeds: [{ title: "Announcement", description: "Maintenance tonight", fields: [{ name: "Time", value: "9 PM" }] }]
+    }
+  });
+  assert.match(text, /Member#1234/);
+  assert.match(text, /What does this announcement mean/);
+  assert.match(text, /Maintenance tonight/);
+  assert.match(text, /Time: 9 PM/);
 });
