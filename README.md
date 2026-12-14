@@ -32,7 +32,7 @@ The Bot Owner is protected from being added to the user blacklist. Bot staff man
 ## Server-scoped staff
 
 Each Discord server has its own Server Admin and Server Manager list, stored with that server's settings:
-- The Discord Server Owner uses `/serveradmin add|remove|list` to manage Server Admins.
+- The Discord Server Owner or a Server Manager appointed in that server uses `/serveradmin add|remove|list` to manage Server Admins. A Server Manager cannot appoint themselves.
 - The Server Owner uses `/servermanager add|remove|list` to appoint or remove Server Managers.
 - A Server Manager appointed in that server can manage only that server's Server Admin list. They cannot change ASTRO's global settings, global Bot Admins, or ASTRO's bot blacklist.
 - Server Admins can ask ASTRO naturally to perform supported server actions. They must also have the matching Discord permission for the requested action, and ASTRO must have that permission and a sufficiently high role.
