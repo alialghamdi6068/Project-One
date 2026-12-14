@@ -75,8 +75,9 @@ export const commandDefinitions = [
     c.addSubcommand(s => s.setName("list").setDescription("List bot admins"));
     return c;
   })(),
+  new SlashCommandBuilder().setName("invite").setDescription("Get the button to add ASTRO to a server"),
   (() => {
-    const c = new SlashCommandBuilder().setName("plugin").setDescription("Manage Claude-style Markdown skills");
+    const c = new SlashCommandBuilder().setName("skills").setDescription("Manage trusted Markdown skills");
     c.addSubcommand(s => s.setName("add").setDescription("Import a .md skill from a direct HTTPS URL")
       .addStringOption(o => o.setName("url").setDescription("Direct raw .md URL").setRequired(true).setMaxLength(500)));
     c.addSubcommand(s => s.setName("remove").setDescription("Remove an imported Markdown skill")
