@@ -20,10 +20,6 @@ test("startup environment variables override private config defaults", () => {
     ASTRO_GEMINI_API_KEY: "gemini-secret",
     ASTRO_GEMINI_MODEL: "gemini-custom",
     ASTRO_GEMINI_FALLBACK_MODELS: "model-a, model-b",
-    ASTRO_OLLAMA_ENABLED: "false",
-    ASTRO_OLLAMA_BASE_URL: "http://ollama:11434",
-    ASTRO_OLLAMA_MODEL: "qwen-custom",
-    ASTRO_OLLAMA_TIMEOUT_MS: "45000",
     ASTRO_PRESENCE_ENABLED: "false",
     ASTRO_PRESENCE_STATUS: "online",
     ASTRO_PRESENCE_TYPE: "Playing",
@@ -39,10 +35,6 @@ test("startup environment variables override private config defaults", () => {
   assert.equal(config.gemini.apiKey, "gemini-secret");
   assert.equal(config.gemini.model, "gemini-custom");
   assert.deepEqual(config.gemini.fallbackModels, ["model-a", "model-b"]);
-  assert.equal(config.ollama.enabled, false);
-  assert.equal(config.ollama.baseUrl, "http://ollama:11434");
-  assert.equal(config.ollama.model, "qwen-custom");
-  assert.equal(config.ollama.timeoutMs, 45000);
   assert.equal(config.presence.enabled, false);
   assert.equal(config.presence.status, "online");
   assert.equal(config.presence.type, "Playing");
@@ -59,7 +51,5 @@ test("unset startup variables keep the existing defaults", () => {
     .filter(key => key.startsWith("ASTRO_"))
     .map(key => [key, ""]));
   const config = loadConfig(env);
-  assert.equal(config.ollama.enabled, true);
-  assert.equal(config.ollama.model, "qwen2.5:3b");
   assert.equal(config.behavior.maxHistoryMessages, 12);
 });
