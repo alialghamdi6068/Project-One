@@ -20,7 +20,7 @@ export function parsePrivateNavigationRequest(content) {
   if (targetId && /(?:روح|اذهب|كلم|راسل|تعال|تواصل|send|dm|message)/iu.test(text)) {
     return SNOWFLAKE.test(targetId) ? { action: "dmStaff", targetId } : null;
   }
-  if (/(?:تعال|تعالوا|كلمني|راسلني|روح|ادخل|افتح|انتقل)(?:\s+(?:لي|عندي|معي))?.{0,24}(?:خاص|الخاص|بالخاص|على الخاص)/iu.test(text)
+  if (/(?:تعال|تعالوا|كلمني|راسلني|روح|ادخل|افتح|انتقل)(?:\s+(?:لي|عندي|معي))?.{0,24}(?:خاص|الخاص|بالخاص|على الخاص)/iu.test(text)) {
     return { action: "openRequesterDm" };
   }
   return null;
