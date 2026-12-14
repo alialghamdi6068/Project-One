@@ -72,7 +72,7 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 
 ## AI behavior
 
-- ASTRO only starts a server reply when directly mentioned, when a message replies to ASTRO, or in the configured AI channel. When addressed, it receives the replied-to message text and readable embed fields as context.
+- ASTRO only starts a server reply when directly mentioned, when a message replies to ASTRO, or in the configured AI channel. When addressed, it receives the replied-to message text, readable embed fields, and Discord-hosted embed images as context.
 - ASTRO receives public Discord profile details for the current speaker and the author of a replied-to message (username, display name, account creation date, server nickname, join date, visible roles, and avatar/banner URLs when available). It does not access private account data.
 - ASTRO can inspect supported UTF-8 text attachments, including `.md`, `.txt`, `.json`, `.js`, `.ts`, `.yml`, `.yaml`, `.log`, and `.csv`, within the 256 KB per-file limit.
 
