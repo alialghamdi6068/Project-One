@@ -640,6 +640,9 @@ async function onServerAdmin(interaction) {
   const sub = interaction.options.getSubcommand();
   if (sub === "add" || sub === "remove") {
     const user = interaction.options.getUser("user", true);
+    if (sub === "add" && interaction.user.id !== guild.ownerId && user.id === interaction.user.id) {
+      return interaction.reply({ content: "Server Manager ما يقدر يعيّن نفسه Server Admin.", ephemeral: true });
+    }
     if (sub === "add") {
       const member = await guild.members.fetch(user.id).catch(() => null);
       if (!member) return interaction.reply({ content: "لازم يكون العضو موجود داخل السيرفر.", ephemeral: true });
