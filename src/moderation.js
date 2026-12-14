@@ -47,10 +47,3 @@ export function parseBanRequest(content, ignoredUserIds = []) {
   return request?.action === "ban" ? request : null;
 }
 
-export function isModerationConfirmation(content) {
-  return /^(?:أكد|اكد|تأكيد|تاكيد|confirm|yes)$/iu.test(String(content ?? "").trim());
-}
-
-export function isModerationCancellation(content) {
-  return /^(?:الغاء|إلغاء|الغي|cancel|no)$/iu.test(String(content ?? "").trim());
-}
