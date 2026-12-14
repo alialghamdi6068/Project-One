@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { isMessageAddressedToBot, serializeDiscordEmbed, buildDiscordProfileContext } from "../src/message-context.js";
+
+test("recognizes only direct mentions, replies to ASTRO, and the configured AI channel", () => {
+  assert.equal(isMessageAddressedToBot({ mentionsBot: true }), true);
+  assert.equal(isMessageAddressedToBot({ repliedToBot: true }), true);
+  assert.equal(isMessageAddressedToBot({ inAiChannel: true }), true);
+  assert.equal(isMessageAddressedToBot({ repliedToBot: false, mentionsBot: false, inAiChannel: false }), false);
+});
+
+test("serializes embed titles, descriptions, fields, footer and author as readable context", () => {
+  const text = serializeDiscordEmbed({
+    title: "Rules",
+    description: "Be kind",
+    author: { name: "Moderator" },
+    fields: [{ name: "Spam", value: "Not allowed", inline: false }],
+    footer: { text: "Server rules" }
+  });
+  assert.match(text, /Rules/);
+  assert.match(text, /Be kind/);
+  assert.match(text, /Spam: Not allowed/);
+  assert.match(text, /Server rules/);
+});
+
+test("builds public Discord profile context without exposing private account data", () => {
+  const text = buildDiscordProfileContext({
+    user: { id: "123", username: "ali", globalName: "Ali", bot: false, createdAt: new Date("2020-01-01T00:00:00Z"), avatarURL: () => "https://cdn.example/avatar.png" },
+    member: { displayName: "Ali A", joinedAt: new Date("2024-01-01T00:00:00Z"), roles: { cache: new Map([["1", { name: "@everyone" }], ["2", { name: "Member" }]]) } }
+  });
+  assert.match(text, /ali/);
+  assert.match(text, /Ali A/);
+  assert.match(text, /Member/);
+  assert.doesNotMatch(text, /email|password|token/i);
+});
