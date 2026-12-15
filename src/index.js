@@ -1026,7 +1026,7 @@ async function askAstro(message, referencedMessage = null) {
   const trainingContext = owner(message.author.id) ? buildTrainingContext(trainingEntries, message.author.id) : "";
   const markdownSkills = owner(message.author.id) ? await buildMarkdownSkillContext(skillsDir) : "";
   neuralState = processNeuralInput(neuralState, userText);
-  saveJson(dataFiles.neural, neuralState);
+  if (neuralState.processedMessages % 25 === 0) saveJson(dataFiles.neural, neuralState);
   const neuralContext = owner(message.author.id)
     ? buildNeuralContext(neuralState, userText, 3)
     : buildNeuralSignalContext(neuralState);
@@ -1264,8 +1264,8 @@ client.on(Events.MessageCreate, async message => {
     await message.reply({
       content: quotaExhausted
         ? (lang(message.guildId) === "ar"
-          ? "حصة Gemini API خلصت أو وصلت حدّها. راجع استخدامك وحدودك والفوترة من Google AI Studio، وبعد تجديد الحصة جرّب مرة ثانية."
-          : "The Gemini API quota is exhausted. Check your usage, rate limits, and billing in Google AI Studio, then try again when quota is available.")
+          ? "حصة Gemini API خلصت أو وصلت حدّها. شيّك الاستخدام من https://aistudio.google.com/rate-limit وراجع حدودك والفوترة، وبعد تجديد الحصة جرّب مرة ثانية."
+          : "The Gemini API quota is exhausted. Check https://aistudio.google.com/rate-limit and review your limits and billing before trying again.")
         : temporaryAiFailure
         ? (lang(message.guildId) === "ar"
           ? "خدمة الذكاء الاصطناعي عليها ضغط حالياً، حاول بعد لحظات. سجل محادثاتك السابق محفوظ."
