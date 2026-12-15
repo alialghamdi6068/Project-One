@@ -10,8 +10,8 @@ export default {
   },
   gemini: {
     apiKey: "PUT_GEMINI_API_KEY_HERE",
-    model: "gemini-3.8-flash",
-    fallbackModels: ["gemini-3.5-flash-lite"]
+    model: "gemini-3.5-flash-lite",
+    fallbackModels: ["gemini-3.8-flash"]
   },
   presence: {
     enabled: true,
