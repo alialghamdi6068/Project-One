@@ -18,7 +18,7 @@ test("neural cells learn owner examples and recall related memories", () => {
 });
 
 test("neural memory is bounded and ignores empty examples", () => {
-  const state = createNeuralState();
+  const state = createNeuralState({ maxMemories: 500 });
   assert.equal(learnNeuralMemory(state, { input: "", output: "answer" }), state);
   let learned = state;
   for (let i = 0; i < 510; i++) learned = learnNeuralMemory(learned, { input: "input " + i, output: "output " + i });
