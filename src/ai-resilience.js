@@ -8,7 +8,13 @@ export function getApiErrorStatus(error) {
   return match ? Number(match[1]) : null;
 }
 
+export function isQuotaExhaustedAiError(error) {
+  const message = String(error?.message ?? "");
+  return /exceeded your current quota|quota.{0,40}(exceed|exhaust|limit)|resource_exhausted/i.test(message);
+}
+
 export function isTemporaryAiError(error) {
+  if (isQuotaExhaustedAiError(error)) return false;
   const status = getApiErrorStatus(error);
   return status !== null && RETRYABLE_STATUSES.has(status);
 }
@@ -37,7 +43,8 @@ export async function generateWithFallback({
         return { response, model };
       } catch (error) {
         lastError = error;
-        if (!isTemporaryAiError(error)) throw error;
+        // A depleted project quota will not recover by retrying or switching models.
+        if (isQuotaExhaustedAiError(error) || !isTemporaryAiError(error)) throw error;
         if (attempt + 1 < attempts) await sleep(baseDelay * (2 ** attempt));
       }
     }
