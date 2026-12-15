@@ -19,6 +19,15 @@ export default {
     type: "Watching",
     text: "ASTRO • AI Assistant"
   },
+  neuralNetwork: {
+    cells: 64,
+    maxCells: 128,
+    inputs: 4096,
+    maxMemories: 2000,
+    growthEvery: 250,
+    growthBatch: 8,
+    learningRate: 0.015
+  },
   behavior: {
     maxHistoryMessages: 12,
     aiRateLimitWindowMs: 30000,
