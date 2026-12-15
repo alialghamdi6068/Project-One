@@ -23,6 +23,7 @@ export default {
     maxHistoryMessages: 12,
     aiRateLimitWindowMs: 30000,
     aiRateLimitMaxRequests: 5,
-    ownerReports: true
+    ownerReports: true,
+    googleSearchEnabled: true
   }
 };
