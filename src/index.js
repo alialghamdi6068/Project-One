@@ -3,7 +3,7 @@ import {
   PermissionsBitField, ChannelType, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle
 } from "discord.js";
 import { GoogleGenAI } from "@google/genai";
-import { generateWithFallback, isTemporaryAiError } from "./ai-resilience.js";
+import { generateWithFallback, isTemporaryAiError, isQuotaExhaustedAiError } from "./ai-resilience.js";
 import { auditProject, buildAuditContext, formatAuditReport } from "./project-audit.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -25,7 +25,7 @@ import { parseOwnerBotAction } from "./owner-bot-actions.js";
 import { isMessageAddressedToBot, buildDiscordMessageContext, buildDiscordProfileContext, getDiscordEmbedImageUrls } from "./message-context.js";
 import { buildLanguageUnderstandingContext } from "./language-understanding.js";
 import { buildBotStaffIdentity, getBotStaffRole, parsePrivateNavigationRequest } from "./bot-navigation.js";
-import { createNeuralState, learnNeuralMemory, buildNeuralContext, getNeuralStats } from "./neural-network.js";
+import { createNeuralState, learnNeuralMemory, processNeuralInput, buildNeuralContext, buildNeuralSignalContext, getNeuralStats } from "./neural-network.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -1025,7 +1025,11 @@ async function askAstro(message, referencedMessage = null) {
 
   const trainingContext = owner(message.author.id) ? buildTrainingContext(trainingEntries, message.author.id) : "";
   const markdownSkills = owner(message.author.id) ? await buildMarkdownSkillContext(skillsDir) : "";
-  const neuralContext = owner(message.author.id) ? buildNeuralContext(neuralState, userText, 3) : "";
+  neuralState = processNeuralInput(neuralState, userText);
+  saveJson(dataFiles.neural, neuralState);
+  const neuralContext = owner(message.author.id)
+    ? buildNeuralContext(neuralState, userText, 3)
+    : buildNeuralSignalContext(neuralState);
   const rules = [
     "You are ASTRO (pronounced Astro), a public Discord AI assistant developed and owned by Ali (Ali alghamdi). Your identity is ASTRO; Ali is your developer and owner, not your creator. When asked who developed you, say Ali is your developer. Never describe Ali as your creator or claim that he created you. Do not claim to be human or to have feelings, consciousness, or experiences.",
     "SELF-KNOWLEDGE — answer questions about your identity and features confidently and accurately:",
@@ -1255,9 +1259,14 @@ client.on(Events.MessageCreate, async message => {
     });
   } catch (error) {
     reportOwnerError("AI reply failed", error);
+    const quotaExhausted = isQuotaExhaustedAiError(error);
     const temporaryAiFailure = isTemporaryAiError(error);
     await message.reply({
-      content: temporaryAiFailure
+      content: quotaExhausted
+        ? (lang(message.guildId) === "ar"
+          ? "حصة Gemini API خلصت أو وصلت حدّها. راجع استخدامك وحدودك والفوترة من Google AI Studio، وبعد تجديد الحصة جرّب مرة ثانية."
+          : "The Gemini API quota is exhausted. Check your usage, rate limits, and billing in Google AI Studio, then try again when quota is available.")
+        : temporaryAiFailure
         ? (lang(message.guildId) === "ar"
           ? "خدمة الذكاء الاصطناعي عليها ضغط حالياً، حاول بعد لحظات. سجل محادثاتك السابق محفوظ."
           : "The AI service is temporarily busy. Please try again in a moment; your previous conversation history is preserved.")
