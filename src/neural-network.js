@@ -74,6 +74,7 @@ export function createNeuralState(options = config.neuralNetwork ?? {}) {
     learningRate: settings.learningRate,
     learnedExamples: 0,
     processedMessages: 0,
+    lastGrowthAt: 0,
     cells: Array.from({ length: settings.cells }, (_, index) => createCell(index, settings.inputs)),
     memories: []
   };
@@ -145,6 +146,7 @@ function normalizeState(input, options = {}) {
     learningRate: Math.max(0.001, Math.min(0.05, Number(input?.learningRate) || settings.learningRate)),
     learnedExamples: Math.max(0, Math.floor(Number(input?.learnedExamples) || 0)),
     processedMessages: Math.max(0, Math.floor(Number(input?.processedMessages) || 0)),
+    lastGrowthAt: Math.max(0, Math.floor(Number(input?.lastGrowthAt) || 0)),
     cells,
     memories
   };
@@ -159,7 +161,8 @@ function activate(cell, vector) {
 function growNetwork(state) {
   const { maxCells, growthEvery, growthBatch, inputs } = state.settings;
   const progress = Math.max(state.learnedExamples, Number(state.processedMessages) || 0);
-  if (state.cells.length >= maxCells || progress === 0 || progress % growthEvery !== 0) return;
+  if (state.cells.length >= maxCells || progress === 0 || progress % growthEvery !== 0 || state.lastGrowthAt === progress) return;
+  state.lastGrowthAt = progress;
   const target = Math.min(maxCells, state.cells.length + growthBatch);
   while (state.cells.length < target) {
     state.cells.push(createCell(state.cells.length, inputs));
