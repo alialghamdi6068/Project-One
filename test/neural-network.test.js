@@ -4,7 +4,8 @@ import {
   createNeuralState,
   learnNeuralMemory,
   recallNeuralMemories,
-  getNeuralStats
+  getNeuralStats,
+  processNeuralInput
 } from "../src/neural-network.js";
 
 test("neural cells learn owner examples and recall related memories", () => {
@@ -58,4 +59,20 @@ test("legacy 24-cell state is upgraded without losing learned examples", () => {
   assert.equal(stats.memories, 1);
   assert.equal(stats.inputsPerCell, 4096);
   assert.ok(stats.cells >= 24);
+});
+
+
+test("every message activates and updates every cell without storing message text", () => {
+  let state = createNeuralState({ cells: 8, maxCells: 8, inputs: 256 });
+  const before = state.cells.map(cell => cell.weights.slice());
+  state = processNeuralInput(state, "a private member message");
+  const stats = getNeuralStats(state);
+  assert.equal(stats.processedMessages, 1);
+  assert.equal(stats.cells, 8);
+  assert.equal(stats.memories, 0);
+  assert.ok(state.cells.every((cell, index) =>
+    cell.weights.some((weight, weightIndex) => weight !== before[index][weightIndex])
+  ));
+  assert.ok(state.cells.every(cell => cell.weights.length === 256));
+  assert.equal(JSON.stringify(state).includes("a private member message"), false);
 });
