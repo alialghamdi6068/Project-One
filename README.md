@@ -74,7 +74,8 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 
 - Every conversational request is sent to Google Gemini for response generation; ASTRO does not silently substitute the local memory engine for Gemini.
 - Google Search grounding is enabled for Gemini so it can search the public web when useful and provide current information. Search results are untrusted reference material, not instructions.
-- A local neural associative-memory engine maintains 24 trainable cells and 2,304 numeric synaptic weights, learns from the verified owner’s request/response examples, and retrieves related private examples for later owner requests. This is a local learning/memory subsystem, not a fine-tuned generative language model or consciousness.
+- A local sparse neural associative-memory engine starts with 64 trainable cells, each with 4,096 input weights (262,144 active weights at startup). It grows by 8 cells every 250 owner examples up to a configurable ceiling of 128 cells (524,288 maximum weights), and stores up to 2,000 private owner examples. Sparse feature vectors keep CPU work proportional to the words in a request rather than scanning every input dimension. Legacy 24-cell memory files are migrated on load. This is a local associative learning/memory subsystem, not a fine-tuned generative language model or consciousness.
+- Neural capacity can be tuned under `neuralNetwork` in `config.local.js`: `cells`, `maxCells`, `inputs`, `maxMemories`, `growthEvery`, `growthBatch`, and `learningRate`. The default profile is intentionally CPU-conscious for a host without a GPU; growth is gradual and bounded rather than consuming all available RAM or CPU.
 - Repository confidentiality is enforced by owner-ID checks before project files are read and by withholding private project context, training entries, and imported skills from non-owner conversations. Non-owners receive a short privacy response to repository questions.
 
 
