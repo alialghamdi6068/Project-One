@@ -21,7 +21,9 @@ export function parsePrivateNavigationRequest(content) {
   const messageText = instruction?.[1]?.trim() ?? null;
 
   if (targetId && /(?:روح|اذهب|ادخل|افتح|كلم|راسل|رسل|تعال|تواصل|ودني|خلني|send|dm|message)/iu.test(text)) {
-    return SNOWFLAKE.test(targetId) ? { action: "dmStaff", targetId, messageText } : null;
+    return SNOWFLAKE.test(targetId)
+      ? { action: "dmStaff", targetId, ...(messageText ? { messageText } : {}) }
+      : null;
   }
 
   // Name-based requests such as: "روح لخاص مورق قوله الله يزوجك".
