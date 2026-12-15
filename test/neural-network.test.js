@@ -26,19 +26,19 @@ test("neural memory is bounded and ignores empty examples", () => {
 });
 
 test("strong cells use 4096 features and grow gradually within the configured ceiling", () => {
-  let state = createNeuralState({ cells: 4, maxCells: 8, inputs: 4096, growthEvery: 2, growthBatch: 2 });
+  let state = createNeuralState({ cells: 8, maxCells: 16, inputs: 4096, growthEvery: 2, growthBatch: 2 });
   let stats = getNeuralStats(state);
-  assert.equal(stats.cells, 4);
+  assert.equal(stats.cells, 8);
   assert.equal(stats.inputsPerCell, 4096);
-  assert.equal(stats.synapses, 4 * 4096);
+  assert.equal(stats.synapses, 8 * 4096);
 
   state = learnNeuralMemory(state, { input: "first learning example", output: "first response" });
-  assert.equal(getNeuralStats(state).cells, 4);
+  assert.equal(getNeuralStats(state).cells, 8);
   state = learnNeuralMemory(state, { input: "second learning example", output: "second response" });
   stats = getNeuralStats(state);
-  assert.equal(stats.cells, 6);
-  assert.equal(stats.maxCells, 8);
-  assert.equal(stats.synapses, 6 * 4096);
+  assert.equal(stats.cells, 10);
+  assert.equal(stats.maxCells, 16);
+  assert.equal(stats.synapses, 10 * 4096);
 });
 
 test("legacy 24-cell state is upgraded without losing learned examples", () => {
