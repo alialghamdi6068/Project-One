@@ -76,3 +76,13 @@ test("every message activates and updates every cell without storing message tex
   assert.ok(state.cells.every(cell => cell.weights.length === 256));
   assert.equal(JSON.stringify(state).includes("a private member message"), false);
 });
+
+
+test("neural growth happens once per message checkpoint", () => {
+  let state = createNeuralState({ cells: 8, maxCells: 24, inputs: 256, growthEvery: 2, growthBatch: 4 });
+  state = processNeuralInput(state, "first member message");
+  state = processNeuralInput(state, "second member message");
+  assert.equal(getNeuralStats(state).cells, 12);
+  state = learnNeuralMemory(state, { input: "owner example", output: "owner response" });
+  assert.equal(getNeuralStats(state).cells, 12);
+});
