@@ -2,10 +2,10 @@ import config from "../config.js";
 
 const VERSION = 2;
 const DEFAULT_INPUTS = 4096;
-const DEFAULT_CELLS = 64;
-const DEFAULT_MAX_CELLS = 128;
+const DEFAULT_CELLS = 96;
+const DEFAULT_MAX_CELLS = 256;
 const DEFAULT_MAX_MEMORIES = 2000;
-const DEFAULT_GROWTH_EVERY = 250;
+const DEFAULT_GROWTH_EVERY = 100;
 const DEFAULT_GROWTH_BATCH = 8;
 const DEFAULT_LEARNING_RATE = 0.015;
 const MAX_TEXT = 1800;
@@ -73,6 +73,7 @@ export function createNeuralState(options = config.neuralNetwork ?? {}) {
     settings,
     learningRate: settings.learningRate,
     learnedExamples: 0,
+    processedMessages: 0,
     cells: Array.from({ length: settings.cells }, (_, index) => createCell(index, settings.inputs)),
     memories: []
   };
@@ -88,6 +89,8 @@ function normalizeState(input, options = {}) {
       Number.isInteger(input.settings.inputs) && Number.isInteger(input.settings.maxCells) &&
       Array.isArray(input.cells) && input.cells.length > 0 &&
       input.cells.length <= input.settings.maxCells &&
+      input.settings.maxCells >= normalizeOptions(options).maxCells &&
+      input.settings.cells >= normalizeOptions(options).cells &&
       input.cells.every(cell => Array.isArray(cell?.weights) && cell.weights.length === input.settings.inputs) &&
       Array.isArray(input.memories)) return input;
   const configured = normalizeOptions({ ...(input?.settings ?? {}), ...options });
@@ -134,6 +137,7 @@ function normalizeState(input, options = {}) {
     settings,
     learningRate: Math.max(0.001, Math.min(0.05, Number(input?.learningRate) || settings.learningRate)),
     learnedExamples: Math.max(0, Math.floor(Number(input?.learnedExamples) || 0)),
+    processedMessages: Math.max(0, Math.floor(Number(input?.processedMessages) || 0)),
     cells,
     memories
   };
@@ -153,6 +157,36 @@ function growNetwork(state) {
     state.cells.push(createCell(state.cells.length, inputs));
   }
   state.settings.cells = state.cells.length;
+}
+
+export function processNeuralInput(inputState, inputText) {
+  const text = cleanText(inputText, MAX_TEXT);
+  if (!text) return inputState;
+  const state = normalizeState(inputState);
+  const vector = vectorize(text, state.settings.inputs);
+  const rate = state.learningRate * 0.01;
+
+  // Every cell receives the current message. Only sparse feature weights change;
+  // raw member text is never added to the shared neural memory.
+  for (const cell of state.cells) {
+    const activation = activate(cell, vector);
+    for (const [index, value] of vector) {
+      const update = rate * activation * value;
+      cell.weights[index] = Math.max(-2, Math.min(2, cell.weights[index] + update));
+    }
+    cell.bias = Math.max(-2, Math.min(2, cell.bias + rate * activation * 0.001));
+  }
+  state.processedMessages = (Number(state.processedMessages) || 0) + 1;
+  growNetwork(state);
+  return state;
+}
+
+export function buildNeuralSignalContext(inputState) {
+  const stats = getNeuralStats(inputState);
+  return "[LOCAL NEURAL NETWORK — " + stats.cells + "/" + stats.maxCells +
+    " cells, " + stats.inputsPerCell + " features per cell, " + stats.synapses +
+    " active weights, " + stats.processedMessages + " messages processed. " +
+    "This shared signal layer stores no member message text.]";
 }
 
 export function learnNeuralMemory(inputState, example = {}) {
@@ -227,6 +261,7 @@ export function getNeuralStats(inputState) {
     memories: state.memories.length,
     maxMemories: state.settings.maxMemories,
     learnedExamples: state.learnedExamples,
+    processedMessages: Number(state.processedMessages) || 0,
     growthEvery: state.settings.growthEvery,
     growthBatch: state.settings.growthBatch
   };
