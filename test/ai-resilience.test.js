@@ -70,22 +70,39 @@ test("does not retry permanent client errors", async () => {
 });
 
 
-test("Gemini exhausted quota is classified and does not retry or call fallback models", async () => {
+test("skips an exhausted model without retrying and succeeds with a different model", async () => {
   const error = new Error('ApiError: {"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details.","status":"RESOURCE_EXHAUSTED"}}');
   assert.equal(isQuotaExhaustedAiError(error), true);
+  const attempted = [];
+  const result = await generateWithFallback({
+    generateContent: async ({ model }) => {
+      attempted.push(model);
+      if (model === "gemini-primary") throw error;
+      return { text: "fallback answer" };
+    },
+    primaryModel: "gemini-primary",
+    fallbackModels: ["gemini-fallback"],
+    request: {},
+    attemptsPerModel: 3,
+    sleep: async () => { throw new Error("Quota errors must not be retried."); }
+  });
+  assert.deepEqual(attempted, ["gemini-primary", "gemini-fallback"]);
+  assert.equal(result.model, "gemini-fallback");
+  assert.equal(result.response.text, "fallback answer");
+});
+
+test("reports quota exhaustion when every configured model is exhausted", async () => {
+  const error = new Error('ApiError: {"error":{"code":429,"message":"You exceeded your current quota","status":"RESOURCE_EXHAUSTED"}}');
   let calls = 0;
-  await assert.rejects(
-    generateWithFallback({
-      generateContent: async () => { calls += 1; throw error; },
-      primaryModel: "gemini-primary",
-      fallbackModels: ["gemini-fallback"],
-      request: {},
-      attemptsPerModel: 3,
-      sleep: async () => { throw new Error("Quota errors must not be retried."); }
-    }),
-    received => received === error
-  );
-  assert.equal(calls, 1);
+  await assert.rejects(() => generateWithFallback({
+    generateContent: async () => { calls += 1; throw error; },
+    primaryModel: "gemini-primary",
+    fallbackModels: ["gemini-fallback"],
+    request: {},
+    attemptsPerModel: 3,
+    sleep: async () => { throw new Error("Quota errors must not be retried."); }
+  }), received => received === error);
+  assert.equal(calls, 2);
 });
 
 test("ordinary temporary rate limits remain retryable", async () => {
