@@ -22,7 +22,7 @@ function normalizeOptions(options = {}) {
     cells: clampInteger(options.cells, DEFAULT_CELLS, 8, maxCells),
     maxCells,
     maxMemories: clampInteger(options.maxMemories, DEFAULT_MAX_MEMORIES, 100, 10000),
-    growthEvery: clampInteger(options.growthEvery, DEFAULT_GROWTH_EVERY, 25, 10000),
+    growthEvery: clampInteger(options.growthEvery, DEFAULT_GROWTH_EVERY, 1, 10000),
     growthBatch: clampInteger(options.growthBatch, DEFAULT_GROWTH_BATCH, 1, 32),
     learningRate: Math.max(0.001, Math.min(0.05, Number(options.learningRate) || DEFAULT_LEARNING_RATE))
   };
