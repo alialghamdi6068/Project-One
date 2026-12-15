@@ -175,17 +175,18 @@ export function processNeuralInput(inputState, inputText) {
   if (!text) return inputState;
   const state = normalizeState(inputState);
   const vector = vectorize(text, state.settings.inputs);
-  const rate = state.learningRate * 0.01;
+  const rate = state.learningRate * 0.05;
 
   // Every cell receives the current message. Only sparse feature weights change;
   // raw member text is never added to the shared neural memory.
   for (const cell of state.cells) {
     const activation = activate(cell, vector);
+    const direction = activation >= 0 ? 1 : -1;
     for (const [index, value] of vector) {
-      const update = rate * activation * value;
+      const update = rate * direction * value;
       cell.weights[index] = Math.max(-2, Math.min(2, cell.weights[index] + update));
     }
-    cell.bias = Math.max(-2, Math.min(2, cell.bias + rate * activation * 0.001));
+    cell.bias = Math.max(-2, Math.min(2, cell.bias + rate * direction * 0.001));
   }
   state.processedMessages = (Number(state.processedMessages) || 0) + 1;
   growNetwork(state);
