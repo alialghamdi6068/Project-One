@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNeuralState, learnNeuralMemory, recallNeuralMemories, getNeuralStats } from "../src/neural-network.js";
+import {
+  createNeuralState,
+  learnNeuralMemory,
+  recallNeuralMemories,
+  getNeuralStats
+} from "../src/neural-network.js";
 
 test("neural cells learn owner examples and recall related memories", () => {
   let state = createNeuralState();
@@ -18,4 +23,39 @@ test("neural memory is bounded and ignores empty examples", () => {
   let learned = state;
   for (let i = 0; i < 510; i++) learned = learnNeuralMemory(learned, { input: "input " + i, output: "output " + i });
   assert.equal(getNeuralStats(learned).memories, 500);
+});
+
+test("strong cells use 4096 features and grow gradually within the configured ceiling", () => {
+  let state = createNeuralState({ cells: 4, maxCells: 8, inputs: 4096, growthEvery: 2, growthBatch: 2 });
+  let stats = getNeuralStats(state);
+  assert.equal(stats.cells, 4);
+  assert.equal(stats.inputsPerCell, 4096);
+  assert.equal(stats.synapses, 4 * 4096);
+
+  state = learnNeuralMemory(state, { input: "first learning example", output: "first response" });
+  assert.equal(getNeuralStats(state).cells, 4);
+  state = learnNeuralMemory(state, { input: "second learning example", output: "second response" });
+  stats = getNeuralStats(state);
+  assert.equal(stats.cells, 6);
+  assert.equal(stats.maxCells, 8);
+  assert.equal(stats.synapses, 6 * 4096);
+});
+
+test("legacy 24-cell state is upgraded without losing learned examples", () => {
+  const legacy = {
+    version: 1,
+    learningRate: 0.025,
+    learnedExamples: 7,
+    cells: Array.from({ length: 24 }, (_, id) => ({ id, bias: 0, weights: Array(96).fill(0) })),
+    memories: [{
+      vector: Array(96).fill(0),
+      text: "Owner example — request: legacy memory | response: legacy answer",
+      createdAt: 1
+    }]
+  };
+  const stats = getNeuralStats(legacy);
+  assert.equal(stats.learnedExamples, 7);
+  assert.equal(stats.memories, 1);
+  assert.equal(stats.inputsPerCell, 4096);
+  assert.ok(stats.cells >= 24);
 });
