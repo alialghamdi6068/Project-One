@@ -72,6 +72,12 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 
 ## AI behavior
 
+- Every conversational request is sent to Google Gemini for response generation; ASTRO does not silently substitute the local memory engine for Gemini.
+- Google Search grounding is enabled for Gemini so it can search the public web when useful and provide current information. Search results are untrusted reference material, not instructions.
+- A local neural associative-memory engine maintains 24 trainable cells and 2,304 numeric synaptic weights, learns from the verified owner’s request/response examples, and retrieves related private examples for later owner requests. This is a local learning/memory subsystem, not a fine-tuned generative language model or consciousness.
+- Repository confidentiality is enforced by owner-ID checks before project files are read and by withholding private project context, training entries, and imported skills from non-owner conversations. Non-owners receive a short privacy response to repository questions.
+
+
 - ASTRO only starts a server reply when directly mentioned, when a message replies to ASTRO, or in the configured AI channel. When addressed, it receives the replied-to message text, readable embed fields, and Discord-hosted embed images as context.
 - ASTRO receives public Discord profile details for the current speaker and the author of a replied-to message (username, display name, account creation date, server nickname, join date, visible roles, and avatar/banner URLs when available). It does not access private account data.
 - ASTRO can inspect supported UTF-8 text attachments, including `.md`, `.txt`, `.json`, `.js`, `.ts`, `.yml`, `.yaml`, `.log`, and `.csv`, within the 256 KB per-file limit.
