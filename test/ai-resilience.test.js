@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateWithFallback } from "../src/ai-resilience.js";
+import { generateWithFallback, isQuotaExhaustedAiError } from "../src/ai-resilience.js";
 
 test("retries temporary Gemini 503 responses and succeeds on the next attempt", async () => {
   let calls = 0;
@@ -67,4 +67,28 @@ test("does not retry permanent client errors", async () => {
     }
   }), /bad request/);
   assert.equal(calls, 1);
+});
+
+
+test("Gemini exhausted quota is classified and does not retry or call fallback models", async () => {
+  const error = new Error('ApiError: {"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details.","status":"RESOURCE_EXHAUSTED"}}');
+  assert.equal(isQuotaExhaustedAiError(error), true);
+  let calls = 0;
+  await assert.rejects(
+    generateWithFallback({
+      generateContent: async () => { calls += 1; throw error; },
+      primaryModel: "gemini-primary",
+      fallbackModels: ["gemini-fallback"],
+      request: {},
+      attemptsPerModel: 3,
+      sleep: async () => { throw new Error("Quota errors must not be retried."); }
+    }),
+    received => received === error
+  );
+  assert.equal(calls, 1);
+});
+
+test("ordinary temporary rate limits remain retryable", async () => {
+  const error = Object.assign(new Error("Too many requests"), { status: 429 });
+  assert.equal(isQuotaExhaustedAiError(error), false);
 });
