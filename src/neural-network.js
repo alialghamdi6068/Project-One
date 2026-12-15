@@ -84,6 +84,12 @@ function recoverLegacyVector(memory, inputs) {
 }
 
 function normalizeState(input, options = {}) {
+  if (input?.version === VERSION && input.settings &&
+      Number.isInteger(input.settings.inputs) && Number.isInteger(input.settings.maxCells) &&
+      Array.isArray(input.cells) && input.cells.length > 0 &&
+      input.cells.length <= input.settings.maxCells &&
+      input.cells.every(cell => Array.isArray(cell?.weights) && cell.weights.length === input.settings.inputs) &&
+      Array.isArray(input.memories)) return input;
   const configured = normalizeOptions({ ...(input?.settings ?? {}), ...options });
   const sourceCells = Array.isArray(input?.cells) ? input.cells : [];
   const isLegacy = input?.version !== VERSION;
