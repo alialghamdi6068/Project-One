@@ -43,8 +43,9 @@ export async function generateWithFallback({
         return { response, model };
       } catch (error) {
         lastError = error;
-        // A depleted project quota will not recover by retrying or switching models.
-        if (isQuotaExhaustedAiError(error) || !isTemporaryAiError(error)) throw error;
+        // Quotas are model-specific: skip retries for this model, then try the next configured model.
+        if (isQuotaExhaustedAiError(error)) break;
+        if (!isTemporaryAiError(error)) throw error;
         if (attempt + 1 < attempts) await sleep(baseDelay * (2 ** attempt));
       }
     }
