@@ -652,6 +652,7 @@ async function onServers(interaction) {
   await interaction.deferReply({ ephemeral: true });
   const guilds = [...client.guilds.cache.values()].sort((a, b) => a.name.localeCompare(b.name));
   if (!guilds.length) return interaction.editReply({ content: tr(interaction.guildId, "emptyGuilds") });
+
   const entries = [];
   for (const guild of guilds) {
     let inviteUrl = null;
@@ -662,22 +663,51 @@ async function onServers(interaction) {
         [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type) &&
         channel.permissionsFor(me)?.has(PermissionsBitField.Flags.CreateInstantInvite));
       if (inviteChannel) {
-        const invite = await inviteChannel.createInvite({ maxAge: 86400, maxUses: 0, unique: true, reason: "ASTRO owner requested the server invite list" });
+        const invite = await inviteChannel.createInvite({
+          maxAge: 86400,
+          maxUses: 0,
+          unique: true,
+          reason: "ASTRO owner requested the server invite list"
+        });
         inviteUrl = invite.url;
       }
     } catch (error) {
       console.warn("[ASTRO] Could not create a server invite for " + guild.id + ": " + error.message);
     }
-    entries.push("**" + guild.name.replace(/[*_~]/g, "") + "**\nID: " + guild.id + " • " + (guild.memberCount ?? "?") + " " + tr(interaction.guildId, "members") +
-      (inviteUrl ? "\nInvite (24h): " + inviteUrl : "\nInvite: ما عندي صلاحية Create Invite في أي روم."));
+    entries.push("**" + guild.name.replace(/[*_~]/g, "") + "**\nID: " + guild.id +
+      " • " + (guild.memberCount ?? "?") + " " + tr(interaction.guildId, "members") +
+      (inviteUrl ? "\n🔗 " + inviteUrl : "\n⚠️ ما عندي صلاحية إنشاء رابط دعوة في هالسيرفر."));
   }
+
   const pages = [];
-  for (let i = 0; i < entries.length; i += 12) pages.push(entries.slice(i, i + 12));
-  for (let page = 0; page < pages.length; page++) {
-    const card = embed("ASTRO Servers • " + (page + 1) + "/" + pages.length, pages[page].join("\n\n"))
-      .addFields({ name: "Total servers", value: String(guilds.length), inline: true });
-    if (page === 0) await interaction.editReply({ embeds: [card] });
-    else await interaction.followUp({ embeds: [card], ephemeral: true });
+  let pageEntries = [];
+  let pageLength = 0;
+  for (const entry of entries) {
+    if (pageEntries.length && (pageEntries.length >= 8 || pageLength + entry.length > 3500)) {
+      pages.push(pageEntries);
+      pageEntries = [];
+      pageLength = 0;
+    }
+    pageEntries.push(entry);
+    pageLength += entry.length + 2;
+  }
+  if (pageEntries.length) pages.push(pageEntries);
+
+  try {
+    const ownerDm = await interaction.user.createDM();
+    for (let page = 0; page < pages.length; page++) {
+      const card = embed("ASTRO Server Invites • " + (page + 1) + "/" + pages.length, pages[page].join("\n\n"))
+        .addFields({ name: "Total servers", value: String(guilds.length), inline: true });
+      await ownerDm.send({ embeds: [card], allowedMentions: { parse: [] } });
+    }
+    return interaction.editReply({
+      content: "أرسلت لك روابط دعوات كل سيرفرات ASTRO بالخاص. الروابط صالحة لمدة 24 ساعة 🔗"
+    });
+  } catch (error) {
+    console.warn("[ASTRO] Could not DM the server invite list:", error.message);
+    return interaction.editReply({
+      content: "ما قدرت أرسل لك القائمة بالخاص. افتح الخاص مع ASTRO وجرّب أمر /servers مرة ثانية."
+    });
   }
 }
 
