@@ -20,11 +20,11 @@ export default {
     text: "ASTRO • AI Assistant"
   },
   neuralNetwork: {
-    cells: 64,
-    maxCells: 128,
+    cells: 96,
+    maxCells: 256,
     inputs: 4096,
     maxMemories: 2000,
-    growthEvery: 250,
+    growthEvery: 100,
     growthBatch: 8,
     learningRate: 0.015
   },
