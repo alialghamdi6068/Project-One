@@ -1,6 +1,6 @@
 import config from "../config.js";
 
-const VERSION = 2;
+const VERSION = 3;
 const DEFAULT_INPUTS = 4096;
 const DEFAULT_CELLS = 96;
 const DEFAULT_MAX_CELLS = 256;
@@ -89,13 +89,20 @@ function normalizeState(input, options = {}) {
       Number.isInteger(input.settings.inputs) && Number.isInteger(input.settings.maxCells) &&
       Array.isArray(input.cells) && input.cells.length > 0 &&
       input.cells.length <= input.settings.maxCells &&
-      input.settings.maxCells >= normalizeOptions(options).maxCells &&
-      input.settings.cells >= normalizeOptions(options).cells &&
+      Number.isInteger(input.processedMessages) &&
       input.cells.every(cell => Array.isArray(cell?.weights) && cell.weights.length === input.settings.inputs) &&
       Array.isArray(input.memories)) return input;
-  const configured = normalizeOptions({ ...(input?.settings ?? {}), ...options });
-  const sourceCells = Array.isArray(input?.cells) ? input.cells : [];
   const isLegacy = input?.version !== VERSION;
+  const configured = normalizeOptions({
+    ...(input?.settings ?? {}),
+    ...options,
+    ...(isLegacy ? {
+      cells: Math.max(DEFAULT_CELLS, Number(input?.settings?.cells) || 0),
+      maxCells: Math.max(DEFAULT_MAX_CELLS, Number(input?.settings?.maxCells) || 0),
+      growthEvery: DEFAULT_GROWTH_EVERY
+    } : {})
+  });
+  const sourceCells = Array.isArray(input?.cells) ? input.cells : [];
   const desiredCells = Math.max(configured.cells, Math.min(configured.maxCells, sourceCells.length || configured.cells));
   const settings = { ...configured, cells: desiredCells };
   const cells = Array.from({ length: desiredCells }, (_, index) => {
@@ -151,7 +158,8 @@ function activate(cell, vector) {
 
 function growNetwork(state) {
   const { maxCells, growthEvery, growthBatch, inputs } = state.settings;
-  if (state.cells.length >= maxCells || state.learnedExamples === 0 || state.learnedExamples % growthEvery !== 0) return;
+  const progress = Math.max(state.learnedExamples, Number(state.processedMessages) || 0);
+  if (state.cells.length >= maxCells || progress === 0 || progress % growthEvery !== 0) return;
   const target = Math.min(maxCells, state.cells.length + growthBatch);
   while (state.cells.length < target) {
     state.cells.push(createCell(state.cells.length, inputs));
