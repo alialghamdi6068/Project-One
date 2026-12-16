@@ -11,11 +11,11 @@ test("repository writes are limited to safe project paths", () => {
 });
 
 test("repository write rejects oversized or empty content before network access", async () => {
-  await assert.rejects(() => writeRepositoryFile({ token: "token", path: "src/example.js", content: "" }), /empty/i);
-  await assert.rejects(() => writeRepositoryFile({ token: "token", path: "src/example.js", content: "x".repeat(60001) }), /60,000/);
+  await assert.rejects(() => writeRepositoryFile({ token: "token", path: "src/example.js", content: "", authorizedUserId: "1293157778030071920" }), /empty/i);
+  await assert.rejects(() => writeRepositoryFile({ token: "token", path: "src/example.js", content: "x".repeat(60001), authorizedUserId: "1293157778030071920" }), /60,000/);
 });
 
 test("repository write requires a token and owner authorization", async () => {
-  await assert.rejects(() => writeRepositoryFile({ token: "", path: "src/example.js", content: "export {};" }), /GitHub token/i);
+  await assert.rejects(() => writeRepositoryFile({ token: "", path: "src/example.js", content: "export {};", authorizedUserId: "1293157778030071920" }), /GitHub token/i);
   await assert.rejects(() => writeRepositoryFile({ token: "token", path: "src/example.js", content: "export {};", authorizedUserId: "123" }), /Bot Owner/i);
 });
