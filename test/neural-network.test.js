@@ -62,7 +62,7 @@ test("legacy 24-cell state is upgraded without losing learned examples", () => {
 });
 
 
-test("every message activates and updates every cell without storing message text", () => {
+test("ordinary member messages are processed but never used as training data", () => {
   let state = createNeuralState({ cells: 8, maxCells: 8, inputs: 256 });
   const before = state.cells.map(cell => cell.weights.slice());
   state = processNeuralInput(state, "a private member message");
@@ -70,10 +70,7 @@ test("every message activates and updates every cell without storing message tex
   assert.equal(stats.processedMessages, 1);
   assert.equal(stats.cells, 8);
   assert.equal(stats.memories, 0);
-  assert.ok(state.cells.every((cell, index) =>
-    cell.weights.some((weight, weightIndex) => weight !== before[index][weightIndex])
-  ));
-  assert.ok(state.cells.every(cell => cell.weights.length === 256));
+  assert.deepEqual(state.cells.map(cell => cell.weights), before);
   assert.equal(JSON.stringify(state).includes("a private member message"), false);
 });
 
@@ -85,4 +82,18 @@ test("neural growth happens once per message checkpoint", () => {
   assert.equal(getNeuralStats(state).cells, 12);
   state = learnNeuralMemory(state, { input: "owner example", output: "owner response" });
   assert.equal(getNeuralStats(state).cells, 12);
+});
+
+import { NEURAL_CURRICULUM, trainNeuralCurriculum } from "../src/neural-curriculum.js";
+import { buildNeuralCurriculumContext } from "../src/neural-network.js";
+
+test("language and programming curriculum trains once and is queryable for every user", () => {
+  let state = createNeuralState({ cells: 8, maxCells: 16, inputs: 512 });
+  state = trainNeuralCurriculum(state);
+  assert.equal(getNeuralStats(state).curriculumExamples, NEURAL_CURRICULUM.length);
+  const again = trainNeuralCurriculum(state);
+  assert.equal(getNeuralStats(again).curriculumExamples, NEURAL_CURRICULUM.length);
+  const context = buildNeuralCurriculumContext(again, "كيف أصلح slash commands في Discord.js؟");
+  assert.match(context, /Discord\.js|slash commands/i);
+  assert.match(context, /Curriculum example/);
 });
