@@ -5,7 +5,7 @@ ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private s
 ## Setup
 
 1. Install Node.js 20.11 or newer.
-2. Copy config.example.js to config.local.js, then fill discord.token, discord.clientId, and gemini.apiKey. config.local.js is ignored by Git and must never be committed.
+2. Copy config.example.js to config.local.js, then fill discord.token, discord.clientId, and gemini.apiKey. For owner-authorized GitHub edits, set ASTRO_GITHUB_TOKEN as a private host environment variable. Never commit tokens or config.local.js.
 4. Enable Message Content Intent and Server Members Intent for AI and member-related moderation features.
 5. Run `/invite` and use its Add ASTRO button. It requests Administrator because the full conversational server-management feature set needs broad Discord permissions; review the permissions and select the server in Discord before authorizing.
 6. Run npm install.
@@ -18,12 +18,12 @@ ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private s
 ASTRO has three separate bot-level roles. These roles are stored in `data/bot-access.json` and are unrelated to Discord server roles:
 
 - **Bot Owner** — the configured `discord.ownerId` only. Can appoint or remove Bot Managers and has full bot-level access. The owner cannot be blacklisted.
-- **Bot Manager** — appointed or removed only by the Bot Owner with `/botmanager`. Can use bot blacklist tools and manage training, maintenance, and trusted Markdown skills; cannot appoint Bot Admins.
-- **Bot Admin** — appointed or removed by the Bot Owner only with `/botadmin`. Can use blacklist tools only; cannot manage servers, bot staff, owner settings, hosting, or bot configuration.
+- **Bot Manager** — appointed or removed by the Bot Owner with `/botmanager`. Can use both blacklist tools, add/remove/list Bot Admins, manage training, maintenance, and trusted Markdown skills. Cannot access or edit the private repository or owner settings.
+- **Bot Admin** — appointed by the Bot Owner or a Bot Manager with `/botadmin`. Can use user and server blacklist tools only; cannot train ASTRO, view training, manage staff, access the repository, or change bot settings.
 
 Commands:
 - `/botmanager add user:@user`, `remove`, `list` — Bot Owner only.
-- `/botadmin add user:@user`, `remove`, `list` — Bot Owner only.
+- `/botadmin add user:@user`, `remove`, `list` — Bot Owner or Bot Manager. Bot Managers can appoint Bot Admins; Bot Admins cannot manage staff.
 - `/blacklist` and `/serverblacklist` — Bot Owner, Bot Manager, or Bot Admin.
 - `/servers` — Bot Owner only.
 
@@ -76,7 +76,8 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 - Google Search grounding is enabled for Gemini so it can search the public web when useful and provide current information. Search results are untrusted reference material, not instructions.
 - A local sparse neural associative-memory engine starts with 64 trainable cells, each with 4,096 input weights (262,144 active weights at startup). It grows by 8 cells every 250 owner examples up to a configurable ceiling of 128 cells (524,288 maximum weights), and stores up to 2,000 private owner examples. Sparse feature vectors keep CPU work proportional to the words in a request rather than scanning every input dimension. Legacy 24-cell memory files are migrated on load. This is a local associative learning/memory subsystem, not a fine-tuned generative language model or consciousness.
 - Neural capacity can be tuned under `neuralNetwork` in `config.local.js`: `cells`, `maxCells`, `inputs`, `maxMemories`, `growthEvery`, `growthBatch`, and `learningRate`. The default profile is intentionally CPU-conscious for a host without a GPU; growth is gradual and bounded rather than consuming all available RAM or CPU.
-- Repository confidentiality is enforced by owner-ID checks before project files are read and by withholding private project context, training entries, and imported skills from non-owner conversations. Non-owners receive a short privacy response to repository questions.
+- Repository confidentiality is enforced by verified owner-ID checks. Only the Bot Owner receives private project context and the GitHub write function. Bot Managers and Bot Admins cannot inspect or edit the repository. Shared training is available to all users, while owner-only neural memories and imported Markdown skills remain private.
+- Owner-authorized GitHub edits use ASTRO_GITHUB_TOKEN (a fine-grained token limited to this repository with Contents: Read and write). ASTRO writes only to main, and only under src/, plugins/, test/, or README.md. Permission enforcement, secrets, config files, package manifests, workflows, and other protected paths are blocked. The bot never deletes repository files.
 
 
 - ASTRO only starts a server reply when directly mentioned, when a message replies to ASTRO, or in the configured AI channel. When addressed, it receives the replied-to message text, readable embed fields, and Discord-hosted embed images as context.
