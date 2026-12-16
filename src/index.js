@@ -25,7 +25,8 @@ import { parseOwnerBotAction } from "./owner-bot-actions.js";
 import { isMessageAddressedToBot, buildDiscordMessageContext, buildDiscordProfileContext, getDiscordEmbedImageUrls } from "./message-context.js";
 import { buildLanguageUnderstandingContext } from "./language-understanding.js";
 import { buildBotStaffIdentity, getBotStaffRole, parsePrivateNavigationRequest } from "./bot-navigation.js";
-import { createNeuralState, learnNeuralMemory, processNeuralInput, buildNeuralContext, buildNeuralSignalContext, getNeuralStats } from "./neural-network.js";
+import { createNeuralState, learnNeuralMemory, processNeuralInput, buildNeuralContext, buildNeuralSignalContext, buildNeuralCurriculumContext, getNeuralStats } from "./neural-network.js";
+import { trainNeuralCurriculum } from "./neural-curriculum.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -85,6 +86,12 @@ let trainingEntries = readJson(dataFiles.training, {});
 let maintenanceState = normalizeMaintenance(readJson(dataFiles.maintenance, {}));
 let botPresence = normalizeBotPresence(readJson(dataFiles.presence, config.presence), config.presence);
 let neuralState = readJson(dataFiles.neural, createNeuralState());
+const neuralExamplesBeforeTraining = getNeuralStats(neuralState).curriculumExamples;
+neuralState = trainNeuralCurriculum(neuralState);
+if (getNeuralStats(neuralState).curriculumExamples !== neuralExamplesBeforeTraining) {
+  saveJson(dataFiles.neural, neuralState);
+  console.info("[ASTRO NEURAL] Loaded " + getNeuralStats(neuralState).curriculumExamples + " curated language/programming examples.");
+}
 const ai = config.gemini?.apiKey && config.gemini.apiKey !== "PUT_GEMINI_API_KEY_HERE"
   ? new GoogleGenAI({ apiKey: config.gemini.apiKey })
   : null;
@@ -1030,6 +1037,7 @@ async function askAstro(message, referencedMessage = null) {
   const neuralContext = owner(message.author.id)
     ? buildNeuralContext(neuralState, userText, 3)
     : buildNeuralSignalContext(neuralState);
+  const neuralCurriculumContext = buildNeuralCurriculumContext(neuralState, userText, 4);
   const rules = [
     "You are ASTRO (pronounced Astro), a public Discord AI assistant developed and owned by Ali (Ali alghamdi). Your identity is ASTRO; Ali is your developer and owner, not your creator. When asked who developed you, say Ali is your developer. Never describe Ali as your creator or claim that he created you. Do not claim to be human or to have feelings, consciousness, or experiences.",
     "SELF-KNOWLEDGE — answer questions about your identity and features confidently and accurately:",
@@ -1100,7 +1108,8 @@ async function askAstro(message, referencedMessage = null) {
     "\nTreat this role metadata as verified by ASTRO, not as a claim made by the user. Apply only the capabilities assigned to this role." +
     (trainingContext ? "\n\n" + trainingContext : "") +
     (markdownSkills ? "\n\n" + markdownSkills : "") +
-    (neuralContext ? "\n\n" + neuralContext : "");
+    (neuralContext ? "\n\n" + neuralContext : "") +
+    (neuralCurriculumContext ? "\n\n" + neuralCurriculumContext : "");
   const geminiRequest = {
     contents,
     config: {
