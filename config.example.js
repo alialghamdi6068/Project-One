@@ -13,6 +13,9 @@ export default {
     model: "gemini-3.5-flash-lite",
     fallbackModels: ["gemini-3.8-flash"]
   },
+  github: {
+    token: "PUT_GITHUB_TOKEN_HERE"
+  },
   presence: {
     enabled: true,
     status: "dnd",
