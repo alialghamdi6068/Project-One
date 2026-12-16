@@ -75,12 +75,14 @@ test("ordinary member messages are processed but never used as training data", (
 });
 
 
-test("neural growth happens once per message checkpoint", () => {
+test("neural growth happens only after supervised examples, not ordinary chat", () => {
   let state = createNeuralState({ cells: 8, maxCells: 24, inputs: 256, growthEvery: 2, growthBatch: 4 });
   state = processNeuralInput(state, "first member message");
   state = processNeuralInput(state, "second member message");
-  assert.equal(getNeuralStats(state).cells, 12);
-  state = learnNeuralMemory(state, { input: "owner example", output: "owner response" });
+  assert.equal(getNeuralStats(state).cells, 8);
+  state = learnNeuralMemory(state, { input: "first trusted example", output: "first answer" });
+  assert.equal(getNeuralStats(state).cells, 8);
+  state = learnNeuralMemory(state, { input: "second trusted example", output: "second answer" });
   assert.equal(getNeuralStats(state).cells, 12);
 });
 
