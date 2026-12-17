@@ -34,7 +34,7 @@ test("imports an uploaded Markdown skill and refuses to overwrite existing skill
     assert.match(await fs.readFile(path.join(directory, "uploaded-helper.md"), "utf8"), /help with code/);
     await assert.rejects(
       importMarkdownSkillContent("# Replacement instructions", "uploaded-helper.md", directory),
-      /already exists/
+      /موجودة من قبل/
     );
     assert.match(await fs.readFile(path.join(directory, "uploaded-helper.md"), "utf8"), /help with code/);
   } finally {
