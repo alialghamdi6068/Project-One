@@ -876,9 +876,10 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 });
 
-async function handleConversationalModeration(message) {
+async function handleConversationalModeration(message, aiAction = null) {
   if (!message.guild || !message.member || message.author.bot) return false;
   async function reject(text) {
+    if (aiAction) return text;
     await message.reply({ content: text, allowedMentions: { repliedUser: false, parse: [] } });
     return true;
   }
@@ -1005,11 +1006,13 @@ async function handleConversationalModeration(message) {
   const referencedMessage = message.reference?.messageId
     ? await message.channel.messages.fetch(message.reference.messageId).catch(() => null)
     : null;
-  const addressedToAstro = message.mentions.has(client.user) || referencedMessage?.author?.id === client.user.id || message.channelId === guildSettings[message.guildId]?.aiChannelId;
-  if (!addressedToAstro) return false;
+  if (!aiAction) {
+    const addressedToAstro = message.mentions.has(client.user) || referencedMessage?.author?.id === client.user.id || message.channelId === guildSettings[message.guildId]?.aiChannelId;
+    if (!addressedToAstro) return false;
+  }
 
-  const action = parseServerAction(message.content, message.channelId, [client.user.id], referencedMessage?.id ?? null);
-  if (!action) return false;
+  const action = aiAction ?? parseServerAction(message.content, message.channelId, [client.user.id], referencedMessage?.id ?? null);
+  if (!action || typeof action.action !== "string") return false;
   const requester = await message.guild.members.fetch(message.author.id).catch(() => null);
   const botMember = message.guild.members.me;
   const validated = await resolveAndValidate(action, requester, botMember);
@@ -1017,12 +1020,13 @@ async function handleConversationalModeration(message) {
 
   try {
     const result = await execute(action, validated.target, validated.role);
+    if (aiAction) return result;
     await message.reply({ content: result, allowedMentions: { repliedUser: false, parse: [] } });
   } catch (error) {
     reportOwnerError("Server action failed", error);
     return reject("ما قدرت أنفذ الطلب: " + String(error.message || "خطأ غير معروف").slice(0, 180));
   }
-  return true;
+  return aiAction ? "تم تنفيذ الإجراء بنجاح." : true;
 }
 
 async function askAstro(message, referencedMessage = null) {
@@ -1088,6 +1092,7 @@ async function askAstro(message, referencedMessage = null) {
     "- You support these slash commands: /presence set|clear (ASTRO owner changes only the bot account activity and online status); /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /skills (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM). /invite provides a Discord button for adding you to a server; it requests Administrator permissions. /servers is owner-only and generates a 24-hour invite for every joined server where ASTRO has Create Instant Invite permission. Bot Managers and Bot Admins are global ASTRO staff roles assigned by the owner; recognize their identity in every server and in DMs. Never promise a command option that is not actually available.",
     "- In a private DM with the verified owner, you can add a user to ASTRO’s blacklist with «حطه بلاك ليست @user», remove a user with «شيله من البلاك ليست @user», or show the list with «ورني البلاك ليست». These commands affect ASTRO user access only.",
     "- You can perform supported conversational moderation actions when the requester is the Discord server owner or has the matching Discord permission in that server. A Discord Administrator has all Discord permissions; ASTRO still checks its own permissions, role hierarchy, target validity, ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
+    "- For server administration, reason from the user's natural-language request and use the manage_discord_server AI tool for supported actions. Do not require fixed command wording, do not claim an action was performed unless the tool confirms it, and ask one concise clarification if the target or intent is ambiguous.",
     "- Supported actions include ban, unban, kick, timeout, remove timeout, delete a replied-to message, bulk-delete up to 100 recent messages, create/delete/rename channels, lock/unlock channels, set slowmode, create/delete roles, add/remove roles, and change nicknames.",
     "- You are not an unrestricted server administrator. You cannot promise to control every Discord setting, access private information, read messages in channels you cannot access, bypass Discord permissions, or guarantee an action without the required permissions and successful execution.",
     "- You keep conversation context separately for each user in each server (and separately for DMs). You may use knowledge/style entries added through /train. Do not claim perfect or unlimited memory.",
@@ -1156,6 +1161,28 @@ async function askAstro(message, referencedMessage = null) {
     (markdownSkills ? "\n\n" + markdownSkills : "") +
     (neuralContext ? "\n\n" + neuralContext : "") +
     (neuralCurriculumContext ? "\n\n" + neuralCurriculumContext : "");
+  const discordServerTools = message.guild ? [{
+    functionDeclarations: [{
+      name: "manage_discord_server",
+      description: "Execute a Discord server-management action requested by the user. Infer intent from natural language, dialect, spelling mistakes and conversation context. Use this tool only when the user clearly asks for an action. Resolve the correct target from explicit mentions, replied-to context, or unambiguous channel/role references. Never invent IDs. If the target or destructive intent is ambiguous, ask a short clarification instead of calling this tool. Discord permissions and role hierarchy are independently checked by ASTRO before execution.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          action: { type: "STRING", enum: ["ban","unban","kick","timeout","timeoutRemove","purge","messageDelete","channelCreate","channelDelete","channelRename","channelLock","channelUnlock","slowmode","roleCreate","roleDelete","roleAdd","roleRemove","nickname"] },
+          targetId: { type: "STRING", description: "Discord user ID from a real mention or verified context; required for member actions." },
+          roleId: { type: "STRING", description: "Discord role ID from a real role mention or verified context." },
+          channelId: { type: "STRING", description: "Discord channel ID from a real channel mention or verified context. Omit only when the current channel is clearly the target." },
+          messageId: { type: "STRING", description: "ID of the exact message being replied to, when deleting a replied-to message." },
+          name: { type: "STRING", description: "New role, channel, or nickname name." },
+          channelType: { type: "STRING", enum: ["text","voice","category"] },
+          durationMs: { type: "INTEGER", description: "Timeout duration in milliseconds; maximum 2419200000 (28 days)." },
+          seconds: { type: "INTEGER", description: "Slowmode seconds, 0 through 21600." },
+          count: { type: "INTEGER", description: "Number of recent messages to bulk-delete, 1 through 100." }
+        },
+        required: ["action"]
+      }
+    }]
+  }] : [];
   const ownerRepositoryTools = owner(message.author.id) ? [{
     functionDeclarations: [{
       name: "update_project_file",
@@ -1173,6 +1200,7 @@ async function askAstro(message, referencedMessage = null) {
   }] : [];
   const availableTools = [
     ...(config.behavior.googleSearchEnabled ? [{ googleSearch: {} }] : []),
+    ...discordServerTools,
     ...ownerRepositoryTools
   ];
   const geminiRequest = {
@@ -1191,26 +1219,40 @@ async function askAstro(message, referencedMessage = null) {
     attemptsPerModel: 3,
     delayMs: 600
   });
-  const requestedCalls = owner(message.author.id) ? (generated.response.functionCalls ?? []) : [];
-  const repositoryCall = requestedCalls.find(call => call.name === "update_project_file");
-  if (repositoryCall) {
+  const requestedCalls = generated.provider === "Groq" ? [] : (generated.response.functionCalls ?? []);
+  const toolCallParts = [];
+  const toolResponseParts = [];
+  for (const call of requestedCalls.slice(0, 4)) {
     let toolResult;
-    try {
-      toolResult = {
-        ok: true,
-        ...(await writeRepositoryFile({
-          token: config.github?.token,
-          path: repositoryCall.args?.path,
-          content: repositoryCall.args?.content,
-          commitMessage: repositoryCall.args?.commitMessage,
-          authorizedUserId: message.author.id
-        }))
-      };
-    } catch (error) {
-      toolResult = { ok: false, error: String(error.message || error).slice(0, 500) };
+    if (call.name === "manage_discord_server" && message.guild) {
+      try {
+        const result = await handleConversationalModeration(message, call.args ?? {});
+        toolResult = { ok: result !== false, result: result === false ? "Action was not executed." : String(result) };
+      } catch (error) {
+        toolResult = { ok: false, error: String(error.message || error).slice(0, 500) };
+      }
+    } else if (call.name === "update_project_file" && owner(message.author.id)) {
+      try {
+        toolResult = {
+          ok: true,
+          ...(await writeRepositoryFile({
+            token: config.github?.token,
+            path: call.args?.path,
+            content: call.args?.content,
+            commitMessage: call.args?.commitMessage,
+            authorizedUserId: message.author.id
+          }))
+        };
+      } catch (error) {
+        toolResult = { ok: false, error: String(error.message || error).slice(0, 500) };
+      }
+    } else {
+      continue;
     }
-    const functionCallPart = { functionCall: { name: repositoryCall.name, args: repositoryCall.args ?? {} } };
-    const functionResponsePart = { functionResponse: { name: repositoryCall.name, response: toolResult } };
+    toolCallParts.push({ functionCall: { name: call.name, args: call.args ?? {} } });
+    toolResponseParts.push({ functionResponse: { name: call.name, response: toolResult } });
+  }
+  if (toolCallParts.length) {
     generated = await generateAiResponse({
       generateContent: params => ai.models.generateContent(params),
       primaryModel: config.gemini.model,
@@ -1219,8 +1261,8 @@ async function askAstro(message, referencedMessage = null) {
         ...geminiRequest,
         contents: [
           ...contents,
-          { role: "model", parts: [functionCallPart] },
-          { role: "tool", parts: [functionResponsePart] }
+          { role: "model", parts: toolCallParts },
+          { role: "tool", parts: toolResponseParts }
         ]
       },
       attemptsPerModel: 3,
@@ -1294,8 +1336,6 @@ client.on(Events.MessageCreate, async message => {
     }
 
     if (!message.guildId && owner(message.author.id) && await handleOwnerPrivateCommand(message)) return;
-
-    if (message.guildId && await handleConversationalModeration(message)) return;
 
     const privateNavigation = parsePrivateNavigationRequest(message.content);
     const requesterRole = getBotStaffRole(message.author.id, ownerId, botAccess);
