@@ -140,3 +140,24 @@ test("parses casual Saudi Arabic role creation requests", () => {
   assert.deepEqual(parseServerAction("أنشئ رتبة VIP"), { action: "roleCreate", name: "VIP" });
   assert.deepEqual(parseServerAction("يا ASTRO <@99999999999999999> سوي لي رتبه اسمها VIP", null, ["99999999999999999"]), { action: "roleCreate", name: "VIP" });
 });
+
+
+test("maps expanded Discord server settings, channel, role, thread and voice actions to permissions", async () => {
+  const { permissionForAction } = await import("../src/server-actions.js");
+  const flags = PermissionsBitField.Flags;
+  assert.equal(permissionForAction("guildEdit"), flags.ManageGuild);
+  assert.equal(permissionForAction("channelTopic"), flags.ManageChannels);
+  assert.equal(permissionForAction("channelParent"), flags.ManageChannels);
+  assert.equal(permissionForAction("channelNSFW"), flags.ManageChannels);
+  assert.equal(permissionForAction("roleEdit"), flags.ManageRoles);
+  assert.equal(permissionForAction("rolePermissions"), flags.ManageRoles);
+  assert.equal(permissionForAction("channelPermission"), flags.ManageRoles);
+  assert.equal(permissionForAction("threadCreate"), flags.CreatePublicThreads);
+  assert.equal(permissionForAction("threadArchive"), flags.ManageThreads);
+  assert.equal(permissionForAction("threadLock"), flags.ManageThreads);
+  assert.equal(permissionForAction("createInvite"), flags.CreateInstantInvite);
+  assert.equal(permissionForAction("voiceMute"), flags.MuteMembers);
+  assert.equal(permissionForAction("voiceDeafen"), flags.DeafenMembers);
+  assert.equal(permissionForAction("voiceMove"), flags.MoveMembers);
+  assert.equal(permissionForAction("voiceDisconnect"), flags.MoveMembers);
+});
