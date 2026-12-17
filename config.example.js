@@ -10,8 +10,12 @@ export default {
   },
   gemini: {
     apiKey: "PUT_GEMINI_API_KEY_HERE",
-    model: "gemini-3.5-flash-lite",
-    fallbackModels: ["gemini-3.8-flash"]
+    model: "gemini-3.8-flash",
+    fallbackModels: [
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite"
+    ]
   },
   github: {
     token: "PUT_GITHUB_TOKEN_HERE"
