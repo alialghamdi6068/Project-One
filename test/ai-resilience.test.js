@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateWithFallback, isQuotaExhaustedAiError, isTemporaryAiError } from "../src/ai-resilience.js";
+import { createAiRecoveryTracker, generateWithFallback, isQuotaExhaustedAiError, isTemporaryAiError } from "../src/ai-resilience.js";
 
 test("retries temporary Gemini 503 responses and succeeds on the next attempt", async () => {
   let calls = 0;
@@ -131,4 +131,39 @@ test("ordinary temporary rate limits remain retryable", async () => {
   const error = Object.assign(new Error("Too many requests"), { status: 429 });
   assert.equal(isQuotaExhaustedAiError(error), false);
   assert.equal(isTemporaryAiError(error), true);
+});
+
+
+test("clears the AI failure state and announces recovery after the next successful response", async () => {
+  const recoveryEvents = [];
+  let shouldFail = true;
+  const tracked = createAiRecoveryTracker({
+    generate: async () => {
+      if (shouldFail) {
+        const error = Object.assign(new Error("Gemini temporarily unavailable"), { status: 503 });
+        throw error;
+      }
+      return { response: { text: "I'm back" } };
+    },
+    onRecovery: async event => recoveryEvents.push(event.recoveredAfter.type)
+  });
+
+  await assert.rejects(() => tracked({}), /temporarily unavailable/);
+  shouldFail = false;
+  const result = await tracked({});
+  assert.equal(result.response.text, "I'm back");
+  assert.deepEqual(recoveryEvents, ["temporary"]);
+
+  await tracked({});
+  assert.deepEqual(recoveryEvents, ["temporary"]);
+});
+
+test("does not announce recovery when the AI had no recorded failure", async () => {
+  let recoveries = 0;
+  const tracked = createAiRecoveryTracker({
+    generate: async () => ({ response: { text: "ok" } }),
+    onRecovery: async () => { recoveries += 1; }
+  });
+  await tracked({});
+  assert.equal(recoveries, 0);
 });
