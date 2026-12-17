@@ -1366,24 +1366,15 @@ client.on(Events.MessageCreate, async message => {
     });
   } catch (error) {
     reportOwnerError("AI reply failed", error);
-    const quotaExhausted = isQuotaExhaustedAiError(error);
     const temporaryAiFailure = isTemporaryAiError(error);
     await message.reply({
-      content: quotaExhausted
+      content: temporaryAiFailure
         ? (lang(message.guildId) === "ar"
-          ? (groqFallback
-            ? "Gemini وصل حد الحصة، وحاولت أحوّل الطلب إلى Groq لكن التحويل ما اكتمل. راجع سجل الاستضافة لخطأ Groq."
-            : "حصة Gemini خلصت، واحتياطي Groq مو مفعّل. أضف ASTRO_GROQ_API_KEY في متغيرات الاستضافة ثم أعد التشغيل.")
-          : (groqFallback
-            ? "Gemini quota is exhausted and the Groq fallback could not complete. Check the host logs for the Groq error."
-            : "Gemini quota is exhausted and Groq fallback is disabled. Set ASTRO_GROQ_API_KEY in the host environment and restart."))
-        : temporaryAiFailure
-        ? (lang(message.guildId) === "ar"
-          ? "خدمة الذكاء الاصطناعي عليها ضغط حالياً، حاول بعد لحظات. سجل محادثاتك السابق محفوظ."
-          : "The AI service is temporarily busy. Please try again in a moment; your previous conversation history is preserved.")
+          ? "خدمة الذكاء الاصطناعي مشغولة حالياً، جرّب بعد شوي."
+          : "The AI service is temporarily busy. Please try again shortly.")
         : (lang(message.guildId) === "ar"
-          ? "واجهت خطأ وأنا أرد. تم إرسال تفاصيله للمالك، جرّب بعد شوي."
-          : "I hit an error while replying. The owner has been notified; please try again shortly."),
+          ? "واجهت مشكلة وأنا أرد، جرّب بعد شوي."
+          : "I hit a problem while replying. Please try again shortly."),
       allowedMentions: { repliedUser: false }
     }).catch(() => {});
   }
