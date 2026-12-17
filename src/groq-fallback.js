@@ -4,6 +4,30 @@ const GROQ_MAX_HISTORY_MESSAGES = 12;
 const GROQ_MAX_OUTPUT_TOKENS = 512;
 const GROQ_MAX_TOOL_RESULT_CHARS = 1200;
 
+function toGroqJsonSchema(schema = {}) {
+  const typeMap = { OBJECT: "object", STRING: "string", INTEGER: "integer", NUMBER: "number", BOOLEAN: "boolean", ARRAY: "array" };
+  const result = {};
+  if (schema.type) result.type = typeMap[schema.type] ?? String(schema.type).toLowerCase();
+  if (schema.description) result.description = schema.description;
+  if (schema.enum) result.enum = schema.enum;
+  if (schema.required) result.required = schema.required;
+  if (schema.properties) {
+    result.properties = Object.fromEntries(Object.entries(schema.properties).map(([key, value]) => [key, toGroqJsonSchema(value)]));
+  }
+  if (schema.items) result.items = toGroqJsonSchema(schema.items);
+  if (schema.additionalProperties !== undefined) result.additionalProperties = schema.additionalProperties;
+  return result;
+}
+
+function toGroqTools(tools = []) {
+  return tools.flatMap(tool => (tool?.functionDeclarations ?? []).map(declaration => ({
+    type: "function",
+    name: declaration.name,
+    description: declaration.description ?? "",
+    parameters: toGroqJsonSchema(declaration.parameters ?? { type: "OBJECT", properties: {} })
+  })));
+}
+
 function toGroqInput(contents = []) {
   const messages = [];
   for (const item of contents) {
@@ -14,6 +38,15 @@ function toGroqInput(contents = []) {
       } else if (part?.inlineData?.data) {
         // Avoid unexpectedly large image payloads on the free-tier TPM budget.
         parts.push("[An image was attached, but image forwarding is disabled in the Groq fallback to keep requests within token limits.]");
+      } else if (part?.functionCall) {
+        const name = String(part.functionCall.name ?? "tool");
+        let args;
+        try {
+          args = JSON.stringify(part.functionCall.args ?? {});
+        } catch {
+          args = "{}";
+        }
+        parts.push("Assistant requested tool " + name + " with arguments: " + String(args).slice(0, GROQ_MAX_TOOL_RESULT_CHARS));
       } else if (part?.functionResponse) {
         const name = String(part.functionResponse.name ?? "tool");
         let result;
@@ -77,6 +110,11 @@ export function createGroqFallback({
       )
     };
     if (systemInstruction) body.instructions = systemInstruction;
+    const tools = toGroqTools(request?.config?.tools ?? []);
+    if (tools.length) {
+      body.tools = tools;
+      body.tool_choice = "auto";
+    }
 
     const response = await fetchImpl("https://api.groq.com/openai/v1/responses", {
       method: "POST",
@@ -101,17 +139,29 @@ export function createGroqFallback({
       throw error;
     }
 
-    const text = (payload?.output ?? [])
+    const output = payload?.output ?? [];
+    const text = output
       .filter(item => item?.type === "message")
       .flatMap(item => item.content ?? [])
       .filter(item => item?.type === "output_text" && typeof item.text === "string")
       .map(item => item.text)
       .join("\n")
       .trim() || String(payload?.output_text ?? "").trim();
-    if (!text) throw new Error("Groq returned no text content.");
+    const functionCalls = output
+      .filter(item => item?.type === "function_call" && typeof item.name === "string")
+      .map(item => {
+        let args = {};
+        try {
+          args = typeof item.arguments === "string" ? JSON.parse(item.arguments) : (item.arguments ?? {});
+        } catch {
+          args = {};
+        }
+        return { name: item.name, args };
+      });
+    if (!text && !functionCalls.length) throw new Error("Groq returned no text or function call.");
 
     return {
-      response: { text },
+      response: { text, functionCalls },
       model: payload.model ?? model,
       provider: "Groq"
     };
