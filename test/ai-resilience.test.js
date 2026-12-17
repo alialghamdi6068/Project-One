@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAiRecoveryTracker, generateWithFallback, isQuotaExhaustedAiError, isTemporaryAiError } from "../src/ai-resilience.js";
+import { createAiRecoveryTracker, generateWithFallback, isQuotaExhaustedAiError, isTemporaryAiError, mergeGeminiFallbackModels } from "../src/ai-resilience.js";
 
 test("retries temporary Gemini 503 responses and succeeds on the next attempt", async () => {
   let calls = 0;
@@ -166,4 +166,15 @@ test("does not announce recovery when the AI had no recorded failure", async () 
   });
   await tracked({});
   assert.equal(recoveries, 0);
+});
+
+test("merges configured and recommended fallback models without duplicates or the primary", async () => {
+  assert.deepEqual(
+    mergeGeminiFallbackModels(
+      "gemini-3.8-flash",
+      ["custom-model", "gemini-3.6-flash"],
+      ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+    ),
+    ["custom-model", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+  );
 });
