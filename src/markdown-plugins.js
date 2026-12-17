@@ -29,6 +29,8 @@ export function parseMarkdownSkill(markdown, fallbackName = "skill") {
 
 async function readMarkdownResponse(response) {
   if (!response.ok) throw new Error("تعذر تحميل ملف المهارة: HTTP " + response.status);
+  const contentType = String(response.headers?.get?.("content-type") || "").toLowerCase();
+  if (contentType.includes("text/html")) throw new Error("الرابط رجّع صفحة HTML بدل محتوى Markdown.");
   const declared = Number(response.headers?.get?.("content-length") || 0);
   if (declared > MAX_BYTES) throw new Error("ملف المهارة أكبر من 256KB.");
   const bytes = new Uint8Array(await response.arrayBuffer());
@@ -55,7 +57,14 @@ export async function importMarkdownSkill(url, directory = path.resolve(process.
   if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
     throw new Error("استيراد المهارة يقبل روابط HTTPS مباشرة فقط.");
   }
-  if (!/\.md$/i.test(parsed.pathname)) throw new Error("لازم يكون الرابط المباشر لملف .md، مثل raw.githubusercontent.com.");
+  if (parsed.hostname.toLowerCase() === "github.com") {
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if (parts.length >= 5 && parts[2] === "blob") {
+      parsed.hostname = "raw.githubusercontent.com";
+      parsed.pathname = "/" + [parts[0], parts[1], ...parts.slice(3)].join("/");
+    }
+  }
+  if (!/\\.md$/i.test(parsed.pathname)) throw new Error("لازم يكون الرابط المباشر لملف .md، مثل raw.githubusercontent.com.");
   const response = await fetchImpl(parsed.href, { redirect: "error", signal: AbortSignal.timeout(12000), headers: { accept: "text/markdown,text/plain;q=0.9,*/*;q=0.1" } });
   const markdown = await readMarkdownResponse(response);
   return importMarkdownSkillContent(markdown, path.basename(parsed.pathname), directory);
