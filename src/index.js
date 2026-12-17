@@ -963,6 +963,17 @@ async function handleConversationalModeration(message, aiAction = null) {
       if (!Array.isArray(action.permissions) || action.permissions.length > 50) return { error: "قائمة صلاحيات الرتبة غير صالحة." };
       if (action.permissions.some(permissionName => !Object.hasOwn(PermissionsBitField.Flags, permissionName))) return { error: "فيه صلاحية غير معروفة." };
     }
+    if (["roleEdit","rolePermissions"].includes(action.action) && !role) return { error: "حدد الرتبة المطلوب تعديلها." };
+    if (["channelTopic","channelParent","channelNSFW","channelPermission","threadCreate","threadArchive","threadLock","createInvite"].includes(action.action) && !action.resolvedChannel) {
+      return { error: "حدد الروم المطلوب." };
+    }
+    if (["channelTopic"].includes(action.action) && typeof action.topic !== "string") return { error: "اكتب وصف الروم الجديد." };
+    if (["channelNSFW","voiceMute","voiceDeafen"].includes(action.action) && typeof action.enabled !== "boolean") return { error: "حدد هل تبي تفعيل الخاصية أو إيقافها." };
+    if (action.action === "channelPermission" && typeof action.allow !== "boolean") return { error: "حدد هل تبي تسمح بالصلاحية أو تمنعها." };
+    if (["threadArchive","threadLock"].includes(action.action) &&
+      ![ChannelType.PublicThread, ChannelType.PrivateThread, ChannelType.AnnouncementThread].includes(action.resolvedChannel.type)) {
+      return { error: "الإجراء ذا يحتاج روم Thread." };
+    }
     if (action.messageId) {
       const targetMessage = await message.channel.messages.fetch(action.messageId).catch(() => null);
       if (!targetMessage || targetMessage.guildId !== message.guildId || targetMessage.channelId !== message.channelId) {
@@ -1225,7 +1236,7 @@ async function askAstro(message, referencedMessage = null) {
     "- In a private DM with the verified owner, you can add a user to ASTRO’s blacklist with «حطه بلاك ليست @user», remove a user with «شيله من البلاك ليست @user», or show the list with «ورني البلاك ليست». These commands affect ASTRO user access only.",
     "- You can perform supported conversational moderation actions when the requester is the Discord server owner or has the matching Discord permission in that server. A Discord Administrator has all Discord permissions; ASTRO still checks its own permissions, role hierarchy, target validity, ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
     "- For server administration, reason from the user's natural-language request and use the manage_discord_server AI tool for supported actions. Do not require fixed command wording, do not claim an action was performed unless the tool confirms it, and ask one concise clarification if the target or intent is ambiguous.",
-    "- Supported actions include ban, unban, kick, timeout, remove timeout, delete a replied-to message, bulk-delete up to 100 recent messages, create/delete/rename channels, lock/unlock channels, set slowmode, create/delete roles, add/remove roles, and change nicknames.",
+    "- Supported AI-driven server actions include ban/unban/kick/timeout, message deletion and bulk cleanup, creating/deleting/renaming text, announcement, voice, stage, forum and category channels, channel topics/categories/NSFW/permission overwrites/locks/slowmode, server name/description and selected safety settings, creating/deleting/editing roles and role permissions, assigning/removing roles, nicknames, public threads, invite links, and voice mute/deafen/move/disconnect. Never delete a server or transfer its ownership.",
     "- You are not an unrestricted server administrator. You cannot promise to control every Discord setting, access private information, read messages in channels you cannot access, bypass Discord permissions, or guarantee an action without the required permissions and successful execution.",
     "- You keep conversation context separately for each user in each server (and separately for DMs). You may use knowledge/style entries added through /train. Do not claim perfect or unlimited memory.",
     "- Your visible Discord status is Do Not Disturb (busy). You may be invited to servers where installation is allowed, but you cannot guarantee availability in a server if blocked, removed, offline, or lacking permissions.",
@@ -1296,7 +1307,7 @@ async function askAstro(message, referencedMessage = null) {
   const discordServerTools = message.guild ? [{
     functionDeclarations: [{
       name: "manage_discord_server",
-      description: "Execute a Discord server-management action requested by the user. Infer intent from natural language, dialect, spelling mistakes and conversation context. Use this tool only when the user clearly asks for an action. Resolve the correct target from explicit mentions, replied-to context, or unambiguous channel/role references. Never invent IDs. If the target or destructive intent is ambiguous, ask a short clarification instead of calling this tool. Discord permissions and role hierarchy are independently checked by ASTRO before execution.",
+      description: "Execute a Discord server-management action requested by the user. Infer intent from natural language, dialect, spelling mistakes and conversation context. Use this tool only when the user clearly asks for an action. Resolve the correct target from explicit mentions, replied-to context, or unambiguous channel/role references. Never invent IDs. If the target or destructive intent is ambiguous, ask a short clarification instead of calling this tool. Never delete the server or transfer its ownership. Discord permissions and role hierarchy are independently checked by ASTRO before execution.",
       parameters: {
         type: "OBJECT",
         properties: {
