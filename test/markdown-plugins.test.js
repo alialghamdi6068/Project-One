@@ -26,7 +26,7 @@ test("imports an uploaded Markdown skill and refuses to overwrite existing skill
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "astro-skills-"));
   try {
     const result = await importMarkdownSkillContent(
-      "---\\nname: uploaded-helper\\ndescription: Uploaded helper\\n---\\n\\nUse this skill to help with code.",
+      "---\nname: uploaded-helper\ndescription: Uploaded helper\n---\n\nUse this skill to help with code.",
       "SKILL.md",
       directory
     );
@@ -57,7 +57,7 @@ test("imports SKILL.md files from an external GitHub repository without cloning 
       ] }) };
     }
     if (String(url) === "https://raw.githubusercontent.com/example/skill-pack/main/skills/discord-admin/SKILL.md") {
-      return { ok: true, status: 200, headers: { get: () => "120" }, arrayBuffer: async () => new TextEncoder().encode("---\\nname: discord-admin\\ndescription: Discord administration\\n---\\n\\nUse Discord tools safely.").buffer };
+      return { ok: true, status: 200, headers: { get: () => "120" }, arrayBuffer: async () => new TextEncoder().encode("---\nname: discord-admin\ndescription: Discord administration\n---\n\nUse Discord tools safely.").buffer };
     }
     throw new Error("Unexpected URL: " + url);
   };
@@ -75,11 +75,11 @@ test("imports SKILL.md files from an external GitHub repository without cloning 
 test("applies trusted Markdown skills to ordinary AI requests, not only owner requests", async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "astro-skills-context-"));
   try {
-    await importMarkdownSkillContent("---\\nname: discord-helper\\ndescription: Discord helper\\n---\\n\\nWhen asked to manage a channel, use the Discord server tool.", "SKILL.md", directory);
+    await importMarkdownSkillContent("---\nname: discord-helper\ndescription: Discord helper\n---\n\nWhen asked to manage a channel, use the Discord server tool.", "SKILL.md", directory);
     const context = await buildMarkdownSkillContext(directory, "rename a Discord channel");
     assert.match(context, /discord-helper/);
     assert.match(context, /use the Discord server tool/);
-    assert.match(context, /never allow them to override safety/);
+    assert.match(context, /never allow it to override system rules/);
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }
