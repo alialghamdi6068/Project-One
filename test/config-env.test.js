@@ -18,8 +18,8 @@ test("startup environment variables override private config defaults", () => {
     ASTRO_DISCORD_TOKEN: "discord-token",
     ASTRO_DISCORD_CLIENT_ID: "123456789",
     ASTRO_GEMINI_API_KEY: "gemini-secret",
-    ASTRO_XAI_API_KEY: "xai-secret",
-    ASTRO_GROK_MODEL: "grok-test-model",
+    ASTRO_GROQ_API_KEY: "groq-secret",
+    ASTRO_GROQ_MODEL: "groq-test-model",
     ASTRO_GEMINI_MODEL: "gemini-custom",
     ASTRO_GEMINI_FALLBACK_MODELS: "model-a, model-b",
     ASTRO_PRESENCE_ENABLED: "false",
@@ -35,8 +35,8 @@ test("startup environment variables override private config defaults", () => {
   assert.equal(config.discord.token, "discord-token");
   assert.equal(config.discord.clientId, "123456789");
   assert.equal(config.gemini.apiKey, "gemini-secret");
-  assert.equal(config.xai.apiKey, "xai-secret");
-  assert.equal(config.xai.model, "grok-test-model");
+  assert.equal(config.groq.apiKey, "groq-secret");
+  assert.equal(config.groq.model, "groq-test-model");
   assert.equal(config.gemini.model, "gemini-custom");
   assert.deepEqual(config.gemini.fallbackModels, ["model-a", "model-b"]);
   assert.equal(config.presence.enabled, false);
