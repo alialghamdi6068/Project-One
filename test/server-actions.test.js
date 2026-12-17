@@ -132,3 +132,11 @@ test("does not treat a missing requester and owner ID as a matching server owner
   const { canPerformServerAction } = await import("../src/server-actions.js");
   assert.equal(canPerformServerAction({ permissions: new PermissionsBitField(0n) }, PermissionsBitField.Flags.ManageChannels), false);
 });
+
+test("parses casual Saudi Arabic role creation requests", () => {
+  assert.deepEqual(parseServerAction("سوي لي رتبه اسمها VIP"), { action: "roleCreate", name: "VIP" });
+  assert.deepEqual(parseServerAction("ابي تسوي لي رتبة اسمها High Staff"), { action: "roleCreate", name: "High-Staff" });
+  assert.deepEqual(parseServerAction("سو رتبة Gamer"), { action: "roleCreate", name: "Gamer" });
+  assert.deepEqual(parseServerAction("أنشئ رتبة VIP"), { action: "roleCreate", name: "VIP" });
+  assert.deepEqual(parseServerAction("يا ASTRO <@99999999999999999> سوي لي رتبه اسمها VIP", null, ["99999999999999999"]), { action: "roleCreate", name: "VIP" });
+});
