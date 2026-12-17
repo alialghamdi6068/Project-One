@@ -3,7 +3,8 @@ import {
   PermissionsBitField, ChannelType, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle
 } from "discord.js";
 import { GoogleGenAI } from "@google/genai";
-import { createAiRecoveryTracker, generateWithFallback, isTemporaryAiError, isQuotaExhaustedAiError } from "./ai-resilience.js";
+import { createAiRecoveryTracker, generateWithProviderFallback, isTemporaryAiError, isQuotaExhaustedAiError } from "./ai-resilience.js";
+import { createGrokFallback } from "./grok-fallback.js";
 import { auditProject, buildAuditContext, formatAuditReport } from "./project-audit.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -96,6 +97,10 @@ if (getNeuralStats(neuralState).curriculumExamples !== neuralExamplesBeforeTrain
 const ai = config.gemini?.apiKey && config.gemini.apiKey !== "PUT_GEMINI_API_KEY_HERE"
   ? new GoogleGenAI({ apiKey: config.gemini.apiKey })
   : null;
+const grokFallback = createGrokFallback({
+  apiKey: config.xai?.apiKey,
+  model: config.xai?.model || "grok-4.7"
+});
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -259,8 +264,31 @@ async function notifyOwner(title, description) {
   }
 }
 
+async function generateWithProviders(options) {
+  if (!ai) {
+    if (!grokFallback) {
+      throw new Error("No AI provider is configured. Add Gemini or XAI_API_KEY to the host environment.");
+    }
+    console.warn("[ASTRO AI] Gemini is not configured; using Grok as the only available provider.");
+    return grokFallback({ request: options.request });
+  }
+
+  const result = await generateWithProviderFallback({
+    ...options,
+    fallbackProvider: grokFallback
+      ? async ({ request, error }) => {
+          console.warn("[ASTRO AI] Gemini models unavailable (" +
+            (isQuotaExhaustedAiError(error) ? "quota exhausted" : "temporary error") +
+            "); switching to Grok.");
+          return grokFallback({ request });
+        }
+      : undefined
+  });
+  return result.provider ? result : { ...result, provider: "Gemini" };
+}
+
 const generateAiResponse = createAiRecoveryTracker({
-  generate: options => generateWithFallback(options),
+  generate: options => generateWithProviders(options),
   onRecovery: async ({ recoveredAfter }) => {
     const reason = recoveredAfter.type === "quota" ? "quota limit" : "temporary provider error";
     console.info("[ASTRO AI] Gemini recovered after " + reason + ". AI is available again.");
@@ -1154,7 +1182,7 @@ async function askAstro(message, referencedMessage = null) {
       ...(availableTools.length ? { tools: availableTools } : {})
     }
   };
-  if (!ai) throw new Error("Gemini is not configured. Add gemini.apiKey to config.local.js or ASTRO_GEMINI_API_KEY to the host startup variables.");
+  if (!ai && !grokFallback) throw new Error("No AI provider is configured. Add ASTRO_GEMINI_API_KEY or ASTRO_XAI_API_KEY to the host startup variables.");
   let generated = await generateAiResponse({    generateContent: params => ai.models.generateContent(params),
     primaryModel: config.gemini.model,
     fallbackModels: config.gemini.fallbackModels,
@@ -1198,7 +1226,7 @@ async function askAstro(message, referencedMessage = null) {
       delayMs: 600
     });
   }
-  console.info("[ASTRO AI] Provider: Gemini.");
+  console.info("[ASTRO AI] Provider: " + (generated.provider || "Gemini") + ".");
   const generatedText = generated.response.text;
   const answer = String(generatedText ?? "").trim() || "ما عندي رد الحين.";
 
