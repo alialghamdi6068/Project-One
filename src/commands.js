@@ -78,8 +78,10 @@ export const commandDefinitions = [
   new SlashCommandBuilder().setName("invite").setDescription("Get the button to add ASTRO to a server"),
   (() => {
     const c = new SlashCommandBuilder().setName("skills").setDescription("Manage trusted Markdown skills");
-    c.addSubcommand(s => s.setName("add").setDescription("Import a .md skill from a direct HTTPS URL")
-      .addStringOption(o => o.setName("url").setDescription("Direct raw .md URL").setRequired(true).setMaxLength(500)));
+    c.addSubcommand(s => s.setName("add").setDescription("Import a Markdown skill from a file, URL, or GitHub repository")
+      .addStringOption(o => o.setName("url").setDescription("Direct HTTPS link to a .md or SKILL.md file").setRequired(false).setMaxLength(500))
+      .addStringOption(o => o.setName("repository").setDescription("Public GitHub repository URL containing SKILL.md files").setRequired(false).setMaxLength(500))
+      .addAttachmentOption(o => o.setName("file").setDescription("Upload a .md or SKILL.md file").setRequired(false)));
     c.addSubcommand(s => s.setName("remove").setDescription("Remove an imported Markdown skill")
       .addStringOption(o => o.setName("name").setDescription("Skill name").setRequired(true).setMaxLength(48)));
     c.addSubcommand(s => s.setName("list").setDescription("List imported Markdown skills"));
