@@ -121,7 +121,7 @@ test("Groq fallback forwards Discord function tools and returns parsed function 
           output: [{
             type: "function_call",
             name: "manage_discord_server",
-            arguments: "{\\"action\\":\\"roleCreate\\",\\"name\\":\\"VIP\\"}",
+            arguments: "{\"action\":\"roleCreate\",\"name\":\"VIP\"}",
             call_id: "call_123"
           }]
         })
