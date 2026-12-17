@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAiRecoveryTracker, generateWithFallback, isQuotaExhaustedAiError, isTemporaryAiError, mergeGeminiFallbackModels } from "../src/ai-resilience.js";
+import { createAiRecoveryTracker, generateWithFallback, isQuotaExhaustedAiError, isTemporaryAiError, mergeGeminiFallbackModels, generateWithProviderFallback } from "../src/ai-resilience.js";
 
 test("retries temporary Gemini 503 responses and succeeds on the next attempt", async () => {
   let calls = 0;
@@ -203,4 +203,41 @@ test("walks through every configured model after each model quota is exhausted",
   ]);
   assert.equal(result.model, "gemini-last-resort");
   assert.equal(result.response.text, "last-resort answer");
+});
+
+test("uses the secondary provider after all Gemini models exhaust their quota", async () => {
+  const calls = [];
+  const quotaError = new Error('ApiError: {"error":{"code":429,"message":"You exceeded your current quota","status":"RESOURCE_EXHAUSTED"}}');
+  const result = await generateWithProviderFallback({
+    generateContent: async ({ model }) => {
+      calls.push(model);
+      throw quotaError;
+    },
+    primaryModel: "gemini-main",
+    fallbackModels: ["gemini-backup"],
+    request: { contents: [{ role: "user", parts: [{ text: "hello" }] }] },
+    attemptsPerModel: 3,
+    sleep: async () => { throw new Error("Quota exhaustion must skip retries."); },
+    fallbackProvider: async ({ error, request }) => {
+      assert.equal(error, quotaError);
+      assert.equal(request.contents[0].parts[0].text, "hello");
+      return { provider: "Grok", response: { text: "Grok answer" } };
+    }
+  });
+  assert.deepEqual(calls, ["gemini-main", "gemini-backup"]);
+  assert.equal(result.provider, "Grok");
+  assert.equal(result.response.text, "Grok answer");
+});
+
+test("does not call the secondary provider for permanent Gemini request errors", async () => {
+  let backupCalls = 0;
+  const error = Object.assign(new Error("invalid request"), { status: 400 });
+  await assert.rejects(() => generateWithProviderFallback({
+    generateContent: async () => { throw error; },
+    primaryModel: "gemini-main",
+    fallbackModels: ["gemini-backup"],
+    request: {},
+    fallbackProvider: async () => { backupCalls += 1; }
+  }), received => received === error);
+  assert.equal(backupCalls, 0);
 });
