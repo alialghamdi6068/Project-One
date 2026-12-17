@@ -178,3 +178,29 @@ test("merges configured and recommended fallback models without duplicates or th
     ["custom-model", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
   );
 });
+
+test("walks through every configured model after each model quota is exhausted", async () => {
+  const attempted = [];
+  const quotaError = new Error('ApiError: {"error":{"code":429,"message":"You exceeded your current quota","status":"RESOURCE_EXHAUSTED"}}');
+  const result = await generateWithFallback({
+    generateContent: async ({ model }) => {
+      attempted.push(model);
+      if (model !== "gemini-last-resort") throw quotaError;
+      return { text: "last-resort answer" };
+    },
+    primaryModel: "gemini-primary",
+    fallbackModels: ["gemini-fallback-one", "gemini-fallback-two", "gemini-last-resort"],
+    request: {},
+    attemptsPerModel: 3,
+    sleep: async () => { throw new Error("Quota exhaustion must skip retries."); }
+  });
+
+  assert.deepEqual(attempted, [
+    "gemini-primary",
+    "gemini-fallback-one",
+    "gemini-fallback-two",
+    "gemini-last-resort"
+  ]);
+  assert.equal(result.model, "gemini-last-resort");
+  assert.equal(result.response.text, "last-resort answer");
+});
