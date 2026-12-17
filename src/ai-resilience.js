@@ -104,14 +104,30 @@ export function createAiRecoveryTracker({ generate, onRecovery = async () => {} 
   };
 }
 
-export async function generateWithProviderFallback({ fallbackProvider, ...geminiOptions }) {
+export async function generateWithProviderFallback({
+  fallbackProvider,
+  geminiTimeoutMs = 15000,
+  ...geminiOptions
+}) {
+  let timeout;
   try {
-    return await generateWithFallback(geminiOptions);
+    const timeoutMs = Math.max(1, Math.min(120000, Number(geminiTimeoutMs) || 15000));
+    const generation = generateWithFallback(geminiOptions);
+    const timeoutFailure = new Promise((_, reject) => {
+      timeout = setTimeout(() => {
+        const error = new Error("Gemini request timed out after " + timeoutMs + "ms.");
+        error.status = 504;
+        reject(error);
+      }, timeoutMs);
+    });
+    return await Promise.race([generation, timeoutFailure]);
   } catch (error) {
     const status = getApiErrorStatus(error);
     const canFailOver = isQuotaExhaustedAiError(error) || isTemporaryAiError(error) ||
-      [401, 403, 404].includes(status);
+      [401, 403, 404, 504].includes(status);
     if (typeof fallbackProvider !== "function" || !canFailOver) throw error;
     return fallbackProvider({ error, request: geminiOptions.request });
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
 }
