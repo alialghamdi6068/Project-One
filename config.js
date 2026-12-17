@@ -27,6 +27,7 @@ function applyEnvironmentConfig(config, env = process.env) {
     ASTRO_DISCORD_CLIENT_ID: ["discord", "clientId"],
     ASTRO_GEMINI_API_KEY: ["gemini", "apiKey"],
     ASTRO_XAI_API_KEY: ["xai", "apiKey"],
+    ASTRO_GROK_API_KEY: ["xai", "apiKey"],
     ASTRO_GROK_MODEL: ["xai", "model"],
     ASTRO_GITHUB_TOKEN: ["github", "token"],
     ASTRO_GEMINI_MODEL: ["gemini", "model"],
