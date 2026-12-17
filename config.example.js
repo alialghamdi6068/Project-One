@@ -19,7 +19,7 @@ export default {
   },
   groq: {
     apiKey: "PUT_GROQ_API_KEY_HERE",
-    model: "llama-3.3-70b-versatile"
+    model: "openai/gpt-oss-120b"
   },
   github: {
     token: "PUT_GITHUB_TOKEN_HERE"
