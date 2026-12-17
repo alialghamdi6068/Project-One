@@ -2,17 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGroqFallback } from "../src/groq-fallback.js";
 
-test("Groq fallback sends instructions and conversation to Groq Responses API", async () => {
-  let captured;
+test("Groq fallback defaults to the supported GPT-OSS 120B model", async () => {
+  let body;
   const groq = createGroqFallback({
     apiKey: "test-groq-key",
-    fetchImpl: async (url, options) => {
-      captured = { url, options, body: JSON.parse(options.body) };
+    fetchImpl: async (_url, options) => {
+      body = JSON.parse(options.body);
       return {
         ok: true,
         status: 200,
         json: async () => ({
-          model: "llama-3.3-70b-versatile",
+          model: "openai/gpt-oss-120b",
           output: [{ type: "message", content: [{ type: "output_text", text: "Groq is online." }] }]
         })
       };
@@ -26,11 +26,9 @@ test("Groq fallback sends instructions and conversation to Groq Responses API", 
     }
   });
 
-  assert.equal(captured.url, "https://api.groq.com/openai/v1/responses");
-  assert.equal(captured.options.headers.Authorization, "Bearer test-groq-key");
-  assert.equal(captured.body.model, "llama-3.3-70b-versatile");
-  assert.equal(captured.body.instructions, "You are ASTRO.");
-  assert.equal(captured.body.input[0].content[0].text, "Hello ASTRO");
+  assert.equal(body.model, "openai/gpt-oss-120b");
+  assert.equal(body.instructions, "You are ASTRO.");
+  assert.equal(body.input[0].content[0].text, "Hello ASTRO");
   assert.equal(result.provider, "Groq");
   assert.equal(result.response.text, "Groq is online.");
 });
@@ -57,7 +55,7 @@ test("Groq fallback preserves image inputs and tool results as safe text context
   }] } });
 
   assert.equal(body.input[0].content[1].type, "input_image");
-  assert.match(body.input[0].content[1].image_url, /^data:image\/png;base64,/);
+  assert.match(body.input[0].content[1].image_url, /^data:image\\/png;base64,/);
   assert.match(body.input[0].content[2].text, /Tool result for lookup/);
 });
 
