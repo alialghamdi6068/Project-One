@@ -13,7 +13,7 @@ export function isQuotaExhaustedAiError(error) {
 
   // Google also uses RESOURCE_EXHAUSTED for short-lived RPM/TPM throttling.
   // Those errors must be retried, not mislabeled as a permanently exhausted quota.
-  if (/(per[- ]minute|requests per minute|tokens per minute|rpm|tpm|retry[- ]after|retry in|try again in)/i.test(message)) {
+  if (/(per[-_ ]?minute|requests?perminute|tokens?perminute|requests per minute|tokens per minute|rpm|tpm|retry[- ]after|retry in|try again in)/i.test(message)) {
     return false;
   }
 
