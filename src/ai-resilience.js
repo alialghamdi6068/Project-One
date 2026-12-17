@@ -60,3 +60,34 @@ export async function generateWithFallback({
 
   throw lastError ?? new Error("Gemini request failed without an error response.");
 }
+
+
+export function createAiRecoveryTracker({ generate, onRecovery = async () => {} }) {
+  if (typeof generate !== "function") throw new TypeError("generate must be a function.");
+  let lastFailure = null;
+
+  return async function generateTracked(request) {
+    try {
+      const result = await generate(request);
+      if (lastFailure) {
+        const recoveredAfter = lastFailure;
+        lastFailure = null;
+        try {
+          await onRecovery({ recoveredAfter, result });
+        } catch {
+          // Recovery notification failures must never break a successful AI response.
+        }
+      }
+      return result;
+    } catch (error) {
+      if (isQuotaExhaustedAiError(error) || isTemporaryAiError(error)) {
+        lastFailure = {
+          type: isQuotaExhaustedAiError(error) ? "quota" : "temporary",
+          message: String(error?.message ?? error).slice(0, 500),
+          occurredAt: Date.now()
+        };
+      }
+      throw error;
+    }
+  };
+}
