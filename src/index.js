@@ -1011,8 +1011,14 @@ async function handleConversationalModeration(message, aiAction = null) {
     if (!addressedToAstro) return false;
   }
 
-  const action = aiAction ?? parseServerAction(message.content, message.channelId, [client.user.id], referencedMessage?.id ?? null);
+  const action = aiAction ? { ...aiAction } : parseServerAction(message.content, message.channelId, [client.user.id], referencedMessage?.id ?? null);
   if (!action || typeof action.action !== "string") return false;
+  if (!action.channelId && ["channelDelete","channelRename","channelLock","channelUnlock","slowmode"].includes(action.action)) {
+    action.channelId = message.channelId;
+  }
+  if (!action.messageId && action.action === "messageDelete" && referencedMessage?.id) {
+    action.messageId = referencedMessage.id;
+  }
   const requester = await message.guild.members.fetch(message.author.id).catch(() => null);
   const botMember = message.guild.members.me;
   const validated = await resolveAndValidate(action, requester, botMember);
