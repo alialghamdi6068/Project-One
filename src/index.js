@@ -1182,7 +1182,7 @@ async function askAstro(message, referencedMessage = null) {
       ...(availableTools.length ? { tools: availableTools } : {})
     }
   };
-  if (!ai && !groqFallback) throw new Error("No AI provider is configured. Add ASTRO_GEMINI_API_KEY or ASTRO_GROK_API_KEY to the host environment variables.");
+  if (!ai && !groqFallback) throw new Error("No AI provider is configured. Add ASTRO_GEMINI_API_KEY or ASTRO_GROQ_API_KEY to the host environment variables.");
   let generated = await generateAiResponse({    generateContent: params => ai.models.generateContent(params),
     primaryModel: config.gemini.model,
     fallbackModels: config.gemini.fallbackModels,
