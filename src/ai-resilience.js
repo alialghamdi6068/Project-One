@@ -106,10 +106,10 @@ export async function generateWithProviderFallback({ fallbackProvider, ...gemini
   try {
     return await generateWithFallback(geminiOptions);
   } catch (error) {
-    if (typeof fallbackProvider !== "function" ||
-        (!isQuotaExhaustedAiError(error) && !isTemporaryAiError(error))) {
-      throw error;
-    }
+    const status = getApiErrorStatus(error);
+    const canFailOver = isQuotaExhaustedAiError(error) || isTemporaryAiError(error) ||
+      [401, 403, 404].includes(status);
+    if (typeof fallbackProvider !== "function" || !canFailOver) throw error;
     return fallbackProvider({ error, request: geminiOptions.request });
   }
 }
