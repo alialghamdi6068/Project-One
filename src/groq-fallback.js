@@ -1,3 +1,57 @@
+const GROQ_MAX_INPUT_CHARS = 9000;
+const GROQ_MAX_INSTRUCTION_CHARS = 2500;
+const GROQ_MAX_HISTORY_MESSAGES = 12;
+const GROQ_MAX_OUTPUT_TOKENS = 512;
+const GROQ_MAX_TOOL_RESULT_CHARS = 1200;
+
+function toGroqInput(contents = []) {
+  const messages = [];
+  for (const item of contents) {
+    const parts = [];
+    for (const part of item?.parts ?? []) {
+      if (typeof part?.text === "string" && part.text) {
+        parts.push(part.text);
+      } else if (part?.inlineData?.data) {
+        // Avoid unexpectedly large image payloads on the free-tier TPM budget.
+        parts.push("[An image was attached, but image forwarding is disabled in the Groq fallback to keep requests within token limits.]");
+      } else if (part?.functionResponse) {
+        const name = String(part.functionResponse.name ?? "tool");
+        let result;
+        try {
+          result = JSON.stringify(part.functionResponse.response ?? {});
+        } catch {
+          result = "[unserializable tool result]";
+        }
+        parts.push("Tool result for " + name + ": " + String(result).slice(0, GROQ_MAX_TOOL_RESULT_CHARS));
+      }
+    }
+    const text = parts.join("\n").trim();
+    if (text) messages.push({
+      role: item?.role === "model" ? "assistant" : "user",
+      content: text
+    });
+  }
+
+  // Keep the newest turns first when allocating the strict character budget.
+  const recent = messages.slice(-GROQ_MAX_HISTORY_MESSAGES);
+  let remaining = GROQ_MAX_INPUT_CHARS;
+  const selected = [];
+  for (let index = recent.length - 1; index >= 0 && remaining > 0; index--) {
+    const message = recent[index];
+    const allowance = Math.min(remaining, message.content.length);
+    if (!allowance) continue;
+    const content = allowance < message.content.length
+      ? message.content.slice(-allowance)
+      : message.content;
+    selected.push({ role: message.role, content: content || "[Earlier context omitted to fit Groq token limits.]" });
+    remaining -= content.length;
+  }
+  return selected.reverse().map(message => ({
+    role: message.role,
+    content: [{ type: "input_text", text: message.content }]
+  }));
+}
+
 export function createGroqFallback({
   apiKey,
   model = "openai/gpt-oss-120b",
@@ -9,38 +63,20 @@ export function createGroqFallback({
   if (typeof fetchImpl !== "function") throw new TypeError("fetchImpl must be a function.");
 
   return async function generateWithGroq({ request } = {}) {
-    const input = [];
-    for (const item of request?.contents ?? []) {
-      const role = item?.role === "model" ? "assistant" : "user";
-      const content = [];
-      for (const part of item?.parts ?? []) {
-        if (typeof part?.text === "string" && part.text) {
-          content.push({ type: "input_text", text: part.text });
-        } else if (part?.inlineData?.data && part?.inlineData?.mimeType) {
-          content.push({
-            type: "input_image",
-            image_url: "data:" + part.inlineData.mimeType + ";base64," + part.inlineData.data
-          });
-        } else if (part?.functionResponse) {
-          content.push({
-            type: "input_text",
-            text: "Tool result for " + String(part.functionResponse.name ?? "tool") + ": " +
-              JSON.stringify(part.functionResponse.response ?? {})
-          });
-        }
-      }
-      if (content.length) input.push({ role, content });
-    }
-
+    const input = toGroqInput(request?.contents ?? []);
     if (!input.length) throw new Error("Groq fallback received an empty prompt.");
 
+    const systemInstruction = String(request?.config?.systemInstruction ?? "")
+      .slice(0, GROQ_MAX_INSTRUCTION_CHARS);
     const body = {
       model,
       input,
-      max_output_tokens: Number(request?.config?.maxOutputTokens) || 2048
+      max_output_tokens: Math.min(
+        GROQ_MAX_OUTPUT_TOKENS,
+        Math.max(128, Number(request?.config?.maxOutputTokens) || GROQ_MAX_OUTPUT_TOKENS)
+      )
     };
-    const systemInstruction = request?.config?.systemInstruction;
-    if (systemInstruction) body.instructions = String(systemInstruction);
+    if (systemInstruction) body.instructions = systemInstruction;
 
     const response = await fetchImpl("https://api.groq.com/openai/v1/responses", {
       method: "POST",
