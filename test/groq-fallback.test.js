@@ -55,7 +55,7 @@ test("Groq fallback preserves image inputs and tool results as safe text context
   }] } });
 
   assert.equal(body.input[0].content[1].type, "input_image");
-  assert.match(body.input[0].content[1].image_url, /^data:image\\/png;base64,/);
+  assert.ok(body.input[0].content[1].image_url.startsWith("data:image/png;base64,"));
   assert.match(body.input[0].content[2].text, /Tool result for lookup/);
 });
 
