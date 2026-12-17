@@ -221,12 +221,12 @@ test("uses the secondary provider after all Gemini models exhaust their quota", 
     fallbackProvider: async ({ error, request }) => {
       assert.equal(error, quotaError);
       assert.equal(request.contents[0].parts[0].text, "hello");
-      return { provider: "Grok", response: { text: "Grok answer" } };
+      return { provider: "Groq", response: { text: "Groq answer" } };
     }
   });
   assert.deepEqual(calls, ["gemini-main", "gemini-backup"]);
-  assert.equal(result.provider, "Grok");
-  assert.equal(result.response.text, "Grok answer");
+  assert.equal(result.provider, "Groq");
+  assert.equal(result.response.text, "Groq answer");
 });
 
 test("does not call the secondary provider for permanent Gemini request errors", async () => {
@@ -250,8 +250,8 @@ test("uses the secondary provider when a Gemini model is missing or unavailable"
     primaryModel: "retired-model",
     fallbackModels: [],
     request: {},
-    fallbackProvider: async () => { backupCalls += 1; return { provider: "Grok" }; }
+    fallbackProvider: async () => { backupCalls += 1; return { provider: "Groq" }; }
   });
   assert.equal(backupCalls, 1);
-  assert.equal(result.provider, "Grok");
+  assert.equal(result.provider, "Groq");
 });
