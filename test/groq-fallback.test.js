@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGroqFallback } from "../src/groq-fallback.js";
 
-test("Groq fallback defaults to the supported GPT-OSS 120B model", async () => {
+test("Groq fallback defaults to GPT-OSS 120B and preserves the system instruction", async () => {
   let body;
   const groq = createGroqFallback({
     apiKey: "test-groq-key",
@@ -29,19 +29,42 @@ test("Groq fallback defaults to the supported GPT-OSS 120B model", async () => {
   assert.equal(body.model, "openai/gpt-oss-120b");
   assert.equal(body.instructions, "You are ASTRO.");
   assert.equal(body.input[0].content[0].text, "Hello ASTRO");
+  assert.equal(body.max_output_tokens, 512);
   assert.equal(result.provider, "Groq");
   assert.equal(result.response.text, "Groq is online.");
 });
 
-test("Groq fallback preserves image inputs and tool results as safe text context", async () => {
+test("Groq fallback bounds oversized history and keeps the newest messages", async () => {
   let body;
   const groq = createGroqFallback({
     apiKey: "test-key",
     fetchImpl: async (_url, options) => {
       body = JSON.parse(options.body);
-      return { ok: true, status: 200, json: async () => ({
-        output_text: "Done."
-      }) };
+      return { ok: true, status: 200, json: async () => ({ output_text: "Done." }) };
+    }
+  });
+  const contents = Array.from({ length: 20 }, (_, index) => ({
+    role: index % 2 ? "model" : "user",
+    parts: [{ text: "Message " + index + " " + "x".repeat(3000) }]
+  }));
+
+  await groq({ request: { contents, config: { systemInstruction: "s".repeat(5000), maxOutputTokens: 4096 } } });
+  const sentChars = body.input.reduce((sum, message) => sum + message.content.reduce((n, part) => n + part.text.length, 0), 0);
+
+  assert.ok(body.input.length <= 12);
+  assert.ok(sentChars <= 9000);
+  assert.equal(body.instructions.length, 2500);
+  assert.equal(body.max_output_tokens, 512);
+  assert.match(body.input.at(-1).content[0].text, /Message 19/);
+});
+
+test("Groq fallback converts tool results and safely omits image payloads", async () => {
+  let body;
+  const groq = createGroqFallback({
+    apiKey: "test-key",
+    fetchImpl: async (_url, options) => {
+      body = JSON.parse(options.body);
+      return { ok: true, status: 200, json: async () => ({ output_text: "Done." }) };
     }
   });
 
@@ -54,9 +77,11 @@ test("Groq fallback preserves image inputs and tool results as safe text context
     ]
   }] } });
 
-  assert.equal(body.input[0].content[1].type, "input_image");
-  assert.ok(body.input[0].content[1].image_url.startsWith("data:image/png;base64,"));
-  assert.match(body.input[0].content[2].text, /Tool result for lookup/);
+  const sent = body.input[0].content[0].text;
+  assert.match(sent, /Describe this/);
+  assert.match(sent, /image forwarding is disabled/);
+  assert.match(sent, /Tool result for lookup/);
+  assert.doesNotMatch(JSON.stringify(body), /aGVsbG8=/);
 });
 
 test("Groq fallback reports provider errors without leaking the API key", async () => {
