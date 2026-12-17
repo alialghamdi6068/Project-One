@@ -127,6 +127,12 @@ test("treats RESOURCE_EXHAUSTED per-minute throttling as temporary, not exhauste
   assert.equal(result.response.text, "recovered after throttling");
 });
 
+
+test("detects quota exhaustion from the RESOURCE_EXHAUSTED SDK code", () => {
+  const error = Object.assign(new Error("Google AI request failed"), { code: "RESOURCE_EXHAUSTED" });
+  assert.equal(isQuotaExhaustedAiError(error), true);
+});
+
 test("ordinary temporary rate limits remain retryable", async () => {
   const error = Object.assign(new Error("Too many requests"), { status: 429 });
   assert.equal(isQuotaExhaustedAiError(error), false);
