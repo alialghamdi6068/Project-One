@@ -241,3 +241,17 @@ test("does not call the secondary provider for permanent Gemini request errors",
   }), received => received === error);
   assert.equal(backupCalls, 0);
 });
+
+test("uses the secondary provider when a Gemini model is missing or unavailable", async () => {
+  let backupCalls = 0;
+  const error = Object.assign(new Error("model not found"), { status: 404 });
+  const result = await generateWithProviderFallback({
+    generateContent: async () => { throw error; },
+    primaryModel: "retired-model",
+    fallbackModels: [],
+    request: {},
+    fallbackProvider: async () => { backupCalls += 1; return { provider: "Grok" }; }
+  });
+  assert.equal(backupCalls, 1);
+  assert.equal(result.provider, "Grok");
+});
