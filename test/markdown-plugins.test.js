@@ -84,3 +84,32 @@ test("applies trusted Markdown skills to ordinary AI requests, not only owner re
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("converts standard GitHub blob links to raw Markdown and rejects HTML pages", async () => {
+  let requestedUrl = "";
+  const fetchImpl = async url => {
+    requestedUrl = String(url);
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: name => name === "content-type" ? "text/markdown; charset=utf-8" : "80" },
+      arrayBuffer: async () => new TextEncoder().encode("---\nname: github-skill\ndescription: GitHub skill\n---\n\nUseful instructions.").buffer
+    };
+  };
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "astro-github-blob-"));
+  try {
+    const result = await importMarkdownSkill("https://github.com/example/repo/blob/main/skills/github-skill/SKILL.md", directory, fetchImpl);
+    assert.equal(result.name, "github-skill");
+    assert.equal(requestedUrl, "https://raw.githubusercontent.com/example/repo/main/skills/github-skill/SKILL.md");
+    await assert.rejects(
+      importMarkdownSkill("https://example.com/skill.md", directory, async () => ({
+        ok: true, status: 200, headers: { get: () => "text/html" },
+        arrayBuffer: async () => new TextEncoder().encode("<html>not markdown</html>").buffer
+      })),
+      /HTML/
+    );
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
