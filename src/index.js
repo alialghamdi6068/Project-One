@@ -19,7 +19,7 @@ import { listProjectFiles, readProjectFile } from "./file-manager.js";
 import { addTraining, removeTraining, buildTrainingContext } from "./training.js";
 import { getProgrammingMentorContext } from "./programming-mentor.js";
 import { normalizeMaintenance, canUseDuringMaintenance } from "./maintenance.js";
-import { importMarkdownSkill, listMarkdownSkills, removeMarkdownSkill, buildMarkdownSkillContext } from "./markdown-plugins.js";
+import { importMarkdownSkill, importMarkdownSkillContent, importMarkdownSkillsFromRepository, listMarkdownSkills, removeMarkdownSkill, buildMarkdownSkillContext } from "./markdown-plugins.js";
 import { createOwnerReporter, registerGuildReports } from "./owner-reports.js";
 import { normalizeBotPresence, buildDiscordPresence } from "./bot-presence.js";
 import { parseOwnerBotAction } from "./owner-bot-actions.js";
@@ -672,9 +672,34 @@ async function onMarkdownSkills(interaction) {
   if (!await botManagerOnly(interaction)) return;
   const sub = interaction.options.getSubcommand();
   if (sub === "add") {
+    const url = interaction.options.getString("url");
+    const repository = interaction.options.getString("repository");
+    const file = interaction.options.getAttachment("file");
+    if ([url, repository, file].filter(Boolean).length !== 1) {
+      return interaction.reply({ content: "حدد مصدر واحد فقط: رابط ملف .md، أو مستودع GitHub، أو ارفع ملف Markdown.", ephemeral: true });
+    }
     await interaction.deferReply({ ephemeral: true });
-    const result = await importMarkdownSkill(interaction.options.getString("url", true), skillsDir);
-    return interaction.editReply("تم استيراد مهارة Markdown **" + result.name + "**. بتدخل كسياق مساعد، وما تشغّل كود JavaScript.");
+    if (file) {
+      if (!/\\.md$/i.test(file.name || "") || file.size > 256 * 1024) {
+        return interaction.editReply("ارفع ملف .md أو SKILL.md وحجمه ما يتجاوز 256KB.");
+      }
+      const response = await fetch(file.url, { redirect: "error", signal: AbortSignal.timeout(12000) });
+      if (!response.ok) throw new Error("تعذر تحميل الملف المرفق: HTTP " + response.status);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 256 * 1024) throw new Error("ملف المهارة أكبر من 256KB.");
+      const markdown = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      const result = await importMarkdownSkillContent(markdown, file.name, skillsDir);
+      return interaction.editReply("تم استيراد المهارة **" + result.name + "** من الملف المرفق. صارت متاحة للـ AI في محادثاته.");
+    }
+    if (repository) {
+      const result = await importMarkdownSkillsFromRepository(repository, skillsDir);
+      const names = result.imported.map(skill => "**" + skill.name + "**").join("، ");
+      return interaction.editReply("تم استيراد " + result.imported.length + " مهارة من " + result.repository + ": " + names +
+        (result.skipped ? "\\nوتخطيت " + result.skipped + " ملف مكرر أو غير صالح." : "") +
+        "\\nالمهارات محفوظة في مجلد بيانات ASTRO، وما رفعت أي ملف لمستودع البوت.");
+    }
+    const result = await importMarkdownSkill(url, skillsDir);
+    return interaction.editReply("تم استيراد مهارة Markdown **" + result.name + "**. صارت متاحة للـ AI في محادثاته.");
   }
   if (sub === "remove") {
     const name = await removeMarkdownSkill(interaction.options.getString("name", true), skillsDir);
@@ -682,7 +707,7 @@ async function onMarkdownSkills(interaction) {
   }
   const skills = await listMarkdownSkills(skillsDir);
   return interaction.reply({
-    content: skills.length ? skills.map(x => "**" + x.name + "** — " + x.description).join("\n").slice(0, 1800) : "ما فيه مهارات Markdown مستوردة.",
+    content: skills.length ? skills.map(x => "**" + x.name + "** — " + x.description).join("\\n").slice(0, 1800) : "ما فيه مهارات Markdown مستوردة.",
     ephemeral: true
   });
 }
@@ -1083,7 +1108,7 @@ async function askAstro(message, referencedMessage = null) {
     ? getOwnerProjectContext(ownerFileRequest) : "";
 
   const trainingContext = buildTrainingContext(trainingEntries, message.author.id);
-  const markdownSkills = owner(message.author.id) ? await buildMarkdownSkillContext(skillsDir) : "";
+  const markdownSkills = await buildMarkdownSkillContext(skillsDir, userText);
   neuralState = processNeuralInput(neuralState, userText);
   if (neuralState.processedMessages % 25 === 0) saveJson(dataFiles.neural, neuralState);
   const neuralContext = owner(message.author.id)
