@@ -11,7 +11,7 @@ export function mergeGeminiFallbackModels(primaryModel, configuredFallbackModels
 }
 
 export function getApiErrorStatus(error) {
-  const direct = Number(error?.status ?? error?.statusCode ?? error?.code);
+  const direct = Number(error?.status ?? error?.statusCode ?? error?.response?.status ?? error?.code);
   if (Number.isInteger(direct) && direct >= 400 && direct <= 599) return direct;
   const message = String(error?.message ?? "");
   const match = message.match(/"code"\s*:\s*(\d{3})/);
@@ -27,7 +27,9 @@ export function isQuotaExhaustedAiError(error) {
     return false;
   }
 
-  return /exceeded your current quota|daily quota|quota.{0,80}(exceed|exhaust)|billing.{0,40}(limit|quota)/i.test(message);
+  const code = String(error?.code ?? error?.status ?? error?.statusCode ?? "").toUpperCase();
+  return code === "RESOURCE_EXHAUSTED" ||
+    /resource[_ ]exhausted|exceeded your current quota|daily quota|quota.{0,100}(exceed|exhaust|limit|reached)|billing.{0,40}(limit|quota)/i.test(message);
 }
 
 export function isTemporaryAiError(error) {
