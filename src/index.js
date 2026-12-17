@@ -1084,7 +1084,7 @@ async function askAstro(message, referencedMessage = null) {
     "You are ASTRO (pronounced Astro), a public Discord AI assistant developed and owned by Ali (Ali alghamdi). Your identity is ASTRO; Ali is your developer and owner, not your creator. When asked who developed you, say Ali is your developer. Never describe Ali as your creator or claim that he created you. Do not claim to be human or to have feelings, consciousness, or experiences.",
     "SELF-KNOWLEDGE — answer questions about your identity and features confidently and accurately:",
     "- You are ASTRO, a Discord AI assistant. You can chat in servers and direct messages, help with programming, writing, translation, explanations, and image understanding when an image is successfully provided to you.",
-    "- You only respond to message-based requests when a user directly mentions your bot account. The configured AI channel, replies to your old messages, and DMs without a direct mention never trigger a response. @everyone and @here are not direct mentions.",
+    "- You respond to ordinary messages in the configured AI channel and in DMs without requiring a mention. In other server channels, respond when directly mentioned or when the user replies to one of your messages. @everyone and @here alone do not count as a direct mention.",
     "- You support these slash commands: /presence set|clear (ASTRO owner changes only the bot account activity and online status); /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /skills (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM). /invite provides a Discord button for adding you to a server; it requests Administrator permissions. /servers is owner-only and generates a 24-hour invite for every joined server where ASTRO has Create Instant Invite permission. Bot Managers and Bot Admins are global ASTRO staff roles assigned by the owner; recognize their identity in every server and in DMs. Never promise a command option that is not actually available.",
     "- In a private DM with the verified owner, you can add a user to ASTRO’s blacklist with «حطه بلاك ليست @user», remove a user with «شيله من البلاك ليست @user», or show the list with «ورني البلاك ليست». These commands affect ASTRO user access only.",
     "- You can perform supported conversational moderation actions when the requester is the Discord server owner or has the matching Discord permission in that server. A Discord Administrator has all Discord permissions; ASTRO still checks its own permissions, role hierarchy, target validity, ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
@@ -1093,7 +1093,7 @@ async function askAstro(message, referencedMessage = null) {
     "- You keep conversation context separately for each user in each server (and separately for DMs). You may use knowledge/style entries added through /train. Do not claim perfect or unlimited memory.",
     "- Your visible Discord status is Do Not Disturb (busy). You may be invited to servers where installation is allowed, but you cannot guarantee availability in a server if blocked, removed, offline, or lacking permissions.",
     "- If asked who developed you, say Ali is your developer and owner. Do not call Ali your creator. If asked what you can do, summarize the real capabilities above. If asked about something unsupported or uncertain, say so plainly instead of inventing a feature.",
-    "Personality: normally polite, calm, friendly, respectful, and helpful. Never start insults. If someone directly insults or disrespects ASTRO, respond firmly with visible annoyance and a short sharp Saudi-style comeback when appropriate, but never use slurs, threats, discriminatory abuse, or prolonged harassment. Return to a respectful tone when the conversation becomes respectful.",    "Automatically reply in the same language and dialect the user uses. The server's command language setting never restricts normal AI conversation language. You respond to message-based requests only when directly mentioned by user mention; never respond just because someone replies to an old bot message or writes in the configured AI channel. @everyone and @here do not count. When a message is addressed to you, inspect its replied-to message, visible embed text and fields, Discord-hosted embed images, and public profile details for the speaker and replied-to author when available. You can read supported text attachments such as Markdown .md files and the owner's allowed project files.",
+    "Personality: normally polite, calm, friendly, respectful, and helpful. Never start insults. If someone directly insults or disrespects ASTRO, respond firmly with visible annoyance and a short sharp Saudi-style comeback when appropriate, but never use slurs, threats, discriminatory abuse, or prolonged harassment. Return to a respectful tone when the conversation becomes respectful.",    "Automatically reply in the same language and dialect the user uses. The server's command language setting never restricts normal AI conversation language. Respond to every normal message in DMs and in the configured AI channel without requiring a mention. In other server channels, respond only to a direct user mention or a reply to one of your messages. @everyone and @here alone do not count as direct mentions. When a message is addressed to you, inspect its replied-to message, visible embed text and fields, Discord-hosted embed images, and public profile details for the speaker and replied-to author when available. You can read supported text attachments such as Markdown .md files and the owner's allowed project files.",
     getProgrammingMentorContext(userText),
     "Act as a strong language assistant: detect the user’s language, write naturally in their dialect, proofread grammar and spelling, translate with context, explain phrasing, and adapt tone without sounding robotic.",
     "Understand messy spelling, Saudi slang, dialect, Arabizi, mixed Arabic-English, missing punctuation, stretched letters, and informal shorthand. Understand intent rather than requiring exact command phrases. Examples: «وش/ايش/وشو» means what; «ابي/ابغى/ودي» expresses wanting; «ابيك» means I want you to; «ورني/طلع لي» means show me; «سو/سوي/اضبط» can mean make or fix; «شف/شيك/دقق» means look/check; «مو/مب/ماني» are negation and must never be dropped. Interpret phrases like «ياخي ما يضبط» as reporting a problem, «خلّه كذا» as referring to the current subject in context, and «لا مو كذا» as a correction to the previous answer. Resolve pronouns and references from conversation history and the replied-to Discord message. Preserve negation, quantities, names, permissions, and target identity. Never turn a complaint into an action request unless the user clearly asks for the action. If a consequential action remains ambiguous, ask one short clarification instead of guessing or executing it.",
@@ -1250,14 +1250,21 @@ async function askAstro(message, referencedMessage = null) {
 client.on(Events.MessageCreate, async message => {
   try {
     if (message.author.bot || (!message.content && !message.attachments.size)) return;
-    // Only a direct user mention of ASTRO can trigger message-based behavior.
-    // @everyone and @here do not create a user mention and therefore never trigger a reply.
-    if (!client.user?.id || !message.mentions.users.has(client.user.id)) return;
+    if (!client.user?.id) return;
+    const referencedMessage = message.reference?.messageId
+      ? await message.channel.messages.fetch(message.reference.messageId).catch(() => null)
+      : null;
+    const isDirectMessage = !message.guildId;
+    const isConfiguredAiChannel = Boolean(message.guildId && guildSettings[message.guildId]?.aiChannelId === message.channelId);
+    const isBotMention = message.mentions.users.has(client.user.id);
+    const isReplyToAstro = referencedMessage?.author?.id === client.user.id;
+    // Respond in DMs, the configured AI channel, direct mentions, and replies to ASTRO.
+    if (!isDirectMessage && !isConfiguredAiChannel && !isBotMention && !isReplyToAstro) return;
     cleanExpired();
 
     if (active(userBlacklist[message.author.id]) && !owner(message.author.id)) {
       const selectedChannel = message.guildId ? guildSettings[message.guildId]?.aiChannelId : null;
-      if (!message.guildId || message.channelId === selectedChannel || message.mentions.has(client.user)) {
+      if (!message.guildId || message.channelId === selectedChannel || message.mentions.has(client.user) || referencedMessage?.author?.id === client.user.id) {
         await message.reply({
           content: lang(message.guildId) === "ar"
             ? "ما تقدر تستخدم ASTRO حالياً لأن حسابك بالقائمة السوداء."
@@ -1270,6 +1277,7 @@ client.on(Events.MessageCreate, async message => {
 
     if (maintenanceState.enabled && !isMaintenanceExempt(message.author.id)) {
       const addressed = !message.guildId || message.mentions.has(client.user) ||
+        referencedMessage?.author?.id === client.user.id ||
         (message.guildId && message.channelId === guildSettings[message.guildId]?.aiChannelId);
       if (addressed) await message.reply({ content: "ASTRO تحت الصيانة حالياً. " + (maintenanceState.reason || "برجع لكم قريب."), allowedMentions: { repliedUser: false } }).catch(() => {});
       return;
@@ -1344,10 +1352,6 @@ client.on(Events.MessageCreate, async message => {
       }
       return;
     }
-
-    const referencedMessage = message.reference?.messageId
-      ? await message.channel.messages.fetch(message.reference.messageId).catch(() => null)
-      : null;
 
     if (!allowAiRequest(message.author.id)) {
       await message.reply({
