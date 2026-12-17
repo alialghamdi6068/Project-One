@@ -42,7 +42,7 @@ These private commands affect ASTRO's user blacklist only; they do not grant ser
 
 ## Skills and plugins
 
-Use `/skills add` to import a trusted Markdown `.md` skill from a direct HTTPS URL, `/skills remove` to remove it, and `/skills list` to view imported skills. Markdown skills are read as guidance only and never execute code. ASTRO can also read UTF-8 `.md` project files and text-based `.md` attachments.
+Use `/skills add` to import trusted Markdown skills in three ways: upload a `.md`/`SKILL.md` attachment, provide a direct HTTPS link to a Markdown file, or provide a public GitHub repository URL containing `SKILL.md` files. Repository import discovers up to 20 skills without cloning the repository or uploading files to ASTRO's source repository. `/skills list` lists imported skills and `/skills remove` removes one. Imported skills are stored in the persistent ASTRO data directory under `skills/`, are loaded as relevant guidance into AI conversations for all users, and are never executed as code. Duplicate names are skipped/rejected rather than overwriting existing skill files. ASTRO can also read UTF-8 `.md` project files and text-based `.md` attachments.
 
 ASTRO automatically discovers top-level `.js` files in `plugins/` at startup. Each file exports a default plugin object with `name`, `version`, `description`, and `setup(api)`. Plugins can subscribe to Discord.js events and register slash commands without editing core files. Run `npm run deploy` after adding or changing plugin slash commands, then restart ASTRO. See [plugins/README.md](plugins/README.md) and the working [astrohello example](plugins/astrohello.js).
 
@@ -50,7 +50,9 @@ Plugins run with the same Node.js process permissions as ASTRO and must be treat
 
 ## Commands
 
-- `/skills add url:<raw .md URL>` — Bot Owner or Bot Manager imports a Markdown skill.
+- `/skills add url:<direct .md URL>` — imports one Markdown skill.
+- `/skills add repository:<GitHub repository URL>` — discovers and imports up to 20 `SKILL.md` files from a public repository.
+- `/skills add file:<uploaded .md>` — imports an uploaded Markdown skill.
 - `/skills remove name:<skill>` — removes an imported skill.
 - `/skills list` — lists imported skills.
 - `/invite` — displays a button that opens Discord’s server-install authorization page. The button requests Administrator permission for full server-management functionality; the inviter can review the request in Discord.
