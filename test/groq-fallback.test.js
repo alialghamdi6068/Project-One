@@ -105,3 +105,47 @@ test("Groq fallback stays disabled without a Groq API key", () => {
   assert.equal(createGroqFallback({}), null);
   assert.equal(createGroqFallback({ apiKey: "PUT_GROQ_API_KEY_HERE" }), null);
 });
+
+
+test("Groq fallback forwards Discord function tools and returns parsed function calls", async () => {
+  let body;
+  const groq = createGroqFallback({
+    apiKey: "test-key",
+    fetchImpl: async (_url, options) => {
+      body = JSON.parse(options.body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          model: "openai/gpt-oss-120b",
+          output: [{
+            type: "function_call",
+            name: "manage_discord_server",
+            arguments: "{\\"action\\":\\"roleCreate\\",\\"name\\":\\"VIP\\"}",
+            call_id: "call_123"
+          }]
+        })
+      };
+    }
+  });
+
+  const result = await groq({
+    request: {
+      contents: [{ role: "user", parts: [{ text: "Make a VIP role" }] }],
+      config: {
+        tools: [{
+          functionDeclarations: [{
+            name: "manage_discord_server",
+            description: "Manage the server.",
+            parameters: { type: "OBJECT", properties: { action: { type: "STRING" } }, required: ["action"] }
+          }]
+        }]
+      }
+    }
+  });
+
+  assert.equal(body.tools[0].type, "function");
+  assert.equal(body.tools[0].name, "manage_discord_server");
+  assert.equal(body.tool_choice, "auto");
+  assert.deepEqual(result.response.functionCalls, [{ name: "manage_discord_server", args: { action: "roleCreate", name: "VIP" } }]);
+});
