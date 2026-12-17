@@ -261,3 +261,40 @@ test("uses the secondary provider when a Gemini model is missing or unavailable"
   assert.equal(backupCalls, 1);
   assert.equal(result.provider, "Groq");
 });
+
+
+test("fails over to the secondary provider when Gemini never settles", async () => {
+  let backupCalls = 0;
+  const result = await generateWithProviderFallback({
+    generateContent: () => new Promise(() => {}),
+    primaryModel: "gemini-main",
+    fallbackModels: ["gemini-backup"],
+    request: {},
+    geminiTimeoutMs: 10,
+    fallbackProvider: async ({ error }) => {
+      backupCalls += 1;
+      assert.equal(error.status, 504);
+      assert.match(error.message, /timed out/i);
+      return { provider: "Groq", response: { text: "Groq answered" } };
+    }
+  });
+
+  assert.equal(backupCalls, 1);
+  assert.equal(result.provider, "Groq");
+  assert.equal(result.response.text, "Groq answered");
+});
+
+test("clears the Gemini timeout after a successful response", async () => {
+  const result = await generateWithProviderFallback({
+    generateContent: async () => ({ text: "Gemini answered" }),
+    primaryModel: "gemini-main",
+    fallbackModels: [],
+    request: {},
+    geminiTimeoutMs: 100,
+    fallbackProvider: async () => {
+      throw new Error("Fallback must not run after Gemini succeeds.");
+    }
+  });
+
+  assert.equal(result.response.text, "Gemini answered");
+});
