@@ -101,3 +101,15 @@ export function createAiRecoveryTracker({ generate, onRecovery = async () => {} 
     }
   };
 }
+
+export async function generateWithProviderFallback({ fallbackProvider, ...geminiOptions }) {
+  try {
+    return await generateWithFallback(geminiOptions);
+  } catch (error) {
+    if (typeof fallbackProvider !== "function" ||
+        (!isQuotaExhaustedAiError(error) && !isTemporaryAiError(error))) {
+      throw error;
+    }
+    return fallbackProvider({ error, request: geminiOptions.request });
+  }
+}
