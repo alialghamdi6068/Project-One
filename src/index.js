@@ -945,6 +945,24 @@ async function handleConversationalModeration(message, aiAction = null) {
       if (!channel || channel.guildId !== message.guildId) return { error: "ما لقيت الروم المطلوب في هالسيرفر." };
       action.resolvedChannel = channel;
     }
+    if (action.parentId) {
+      const parent = await message.guild.channels.fetch(action.parentId).catch(() => null);
+      if (!parent || parent.type !== ChannelType.GuildCategory) return { error: "التصنيف المطلوب غير موجود." };
+      action.resolvedParent = parent;
+    }
+    if (action.action === "channelPermission") {
+      if (Boolean(action.roleId) === Boolean(action.targetId)) return { error: "حدد رتبة أو عضو واحد فقط لتعديل صلاحيات الروم." };
+      if (!Array.isArray(action.permissions) || !action.permissions.length || action.permissions.length > 15) {
+        return { error: "حدد صلاحية واحدة على الأقل، وبحد أقصى 15 صلاحية." };
+      }
+      const allowed = new Set(["ViewChannel","SendMessages","ReadMessageHistory","Connect","Speak","AttachFiles","EmbedLinks","ManageMessages","MentionEveryone","AddReactions","CreatePublicThreads","SendMessagesInThreads","UseApplicationCommands","Stream","UseVAD"]);
+      if (action.permissions.some(permissionName => !allowed.has(permissionName))) return { error: "فيه صلاحية غير مدعومة ضمن الطلب." };
+      action.permissionTarget = role ?? target;
+    }
+    if (action.action === "rolePermissions") {
+      if (!Array.isArray(action.permissions) || action.permissions.length > 50) return { error: "قائمة صلاحيات الرتبة غير صالحة." };
+      if (action.permissions.some(permissionName => !Object.hasOwn(PermissionsBitField.Flags, permissionName))) return { error: "فيه صلاحية غير معروفة." };
+    }
     if (action.messageId) {
       const targetMessage = await message.channel.messages.fetch(action.messageId).catch(() => null);
       if (!targetMessage || targetMessage.guildId !== message.guildId || targetMessage.channelId !== message.channelId) {
@@ -982,8 +1000,16 @@ async function handleConversationalModeration(message, aiAction = null) {
         await action.resolvedMessage.delete();
         return "أبشر بي، حذفت الرسالة اللي رديت عليها.";
       case "channelCreate": {
-        const type = action.channelType === "category" ? ChannelType.GuildCategory : action.channelType === "voice" ? ChannelType.GuildVoice : ChannelType.GuildText;
-        const channel = await message.guild.channels.create({ name: action.name, type, reason });
+        const typeMap = {
+          text: ChannelType.GuildText, announcement: ChannelType.GuildAnnouncement,
+          voice: ChannelType.GuildVoice, stage: ChannelType.GuildStageVoice,
+          forum: ChannelType.GuildForum, category: ChannelType.GuildCategory
+        };
+        const type = typeMap[action.channelType || "text"];
+        if (!type || !action.name) throw new Error("حدد اسم ونوع روم صحيح.");
+        const channel = await message.guild.channels.create({
+          name: action.name, type, ...(action.resolvedParent ? { parent: action.resolvedParent.id } : {}), reason
+        });
         return "أبشر بي، أنشأت الروم " + channel.toString() + ".";
       }
       case "channelDelete":
@@ -1023,6 +1049,81 @@ async function handleConversationalModeration(message, aiAction = null) {
       case "nickname":
         await target.setNickname(action.name, reason);
         return "أبشر بي، غيرت لقب " + target.user.tag + ".";
+      case "guildEdit": {
+        const edit = { reason };
+        if (action.name) edit.name = String(action.name).slice(0, 100);
+        if (action.description !== undefined) edit.description = String(action.description).slice(0, 120);
+        if (action.verificationLevel !== undefined) edit.verificationLevel = action.verificationLevel;
+        if (action.defaultNotifications !== undefined) edit.defaultMessageNotifications = action.defaultNotifications;
+        if (action.explicitContentFilter !== undefined) edit.explicitContentFilter = action.explicitContentFilter;
+        if (action.afkTimeout !== undefined) edit.afkTimeout = action.afkTimeout;
+        if (Object.keys(edit).length === 1) throw new Error("ما حددت أي إعداد لتغييره.");
+        await message.guild.edit(edit);
+        return "تم تحديث إعدادات السيرفر بنجاح.";
+      }
+      case "channelTopic":
+        await action.resolvedChannel.setTopic(String(action.topic ?? "").slice(0, 1024), reason);
+        return "تم تحديث وصف الروم.";
+      case "channelParent":
+        if (!action.resolvedParent) throw new Error("حدد التصنيف الجديد للروم.");
+        await action.resolvedChannel.setParent(action.resolvedParent.id, { reason });
+        return "تم نقل الروم للتصنيف المطلوب.";
+      case "channelNSFW":
+        await action.resolvedChannel.setNSFW(Boolean(action.enabled), reason);
+        return action.enabled ? "تم تفعيل تصنيف NSFW للروم." : "تم إيقاف تصنيف NSFW للروم.";
+      case "roleEdit": {
+        const edit = { reason };
+        if (action.name) edit.name = String(action.name).slice(0, 100);
+        if (action.color) {
+          if (!/^#?[0-9a-f]{6}$/i.test(action.color)) throw new Error("لون الرتبة لازم يكون Hex من ست خانات.");
+          edit.color = action.color;
+        }
+        if (action.hoist !== undefined) edit.hoist = Boolean(action.hoist);
+        if (action.mentionable !== undefined) edit.mentionable = Boolean(action.mentionable);
+        if (Object.keys(edit).length === 1) throw new Error("ما حددت أي خاصية لتعديلها.");
+        await role.edit(edit);
+        return "تم تحديث إعدادات رتبة " + role.name + ".";
+      }
+      case "rolePermissions":
+        await role.setPermissions(PermissionsBitField.resolve(action.permissions), reason);
+        return "تم تحديث صلاحيات رتبة " + role.name + ".";
+      case "channelPermission": {
+        const overwrite = Object.fromEntries(action.permissions.map(permissionName => [permissionName, Boolean(action.allow)]));
+        await action.resolvedChannel.permissionOverwrites.edit(action.permissionTarget, overwrite, { reason });
+        return "تم تحديث صلاحيات الروم للهدف المحدد.";
+      }
+      case "threadCreate": {
+        if (!action.name || !action.resolvedChannel?.threads) throw new Error("حدد روم نصي واسم للثريد.");
+        const thread = await action.resolvedChannel.threads.create({ name: String(action.name).slice(0, 100), autoArchiveDuration: 1440, reason });
+        return "تم إنشاء الثريد " + thread.toString() + ".";
+      }
+      case "threadArchive":
+        await action.resolvedChannel.setArchived(true, reason);
+        return "تم أرشفة الثريد.";
+      case "threadLock":
+        await action.resolvedChannel.setLocked(true, reason);
+        return "تم قفل الثريد.";
+      case "createInvite": {
+        const invite = await action.resolvedChannel.createInvite({
+          maxAge: Math.max(0, Math.min(604800, Number(action.maxAge) || 86400)),
+          maxUses: Math.max(0, Math.min(100, Number(action.maxUses) || 0)),
+          unique: true, reason
+        });
+        return "رابط الدعوة: " + invite.url;
+      }
+      case "voiceMute":
+        await target.voice.setMute(Boolean(action.enabled), reason);
+        return action.enabled ? "تم كتم مايك " + target.user.tag + "." : "تم إلغاء كتم مايك " + target.user.tag + ".";
+      case "voiceDeafen":
+        await target.voice.setDeaf(Boolean(action.enabled), reason);
+        return action.enabled ? "تم إسكات صوت " + target.user.tag + "." : "تم إلغاء إسكات صوت " + target.user.tag + ".";
+      case "voiceMove":
+        if (!action.resolvedChannel || ![ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(action.resolvedChannel.type)) throw new Error("حدد روم صوتي صحيح لنقل العضو له.");
+        await target.voice.setChannel(action.resolvedChannel, reason);
+        return "تم نقل " + target.user.tag + " للروم الصوتي.";
+      case "voiceDisconnect":
+        await target.voice.disconnect(reason);
+        return "تم فصل " + target.user.tag + " من الروم الصوتي.";
       default:
         throw new Error("Unsupported server action.");
     }
@@ -1038,7 +1139,7 @@ async function handleConversationalModeration(message, aiAction = null) {
 
   const action = aiAction ? { ...aiAction } : parseServerAction(message.content, message.channelId, [client.user.id], referencedMessage?.id ?? null);
   if (!action || typeof action.action !== "string") return false;
-  if (!action.channelId && ["channelDelete","channelRename","channelLock","channelUnlock","slowmode"].includes(action.action)) {
+  if (!action.channelId && ["channelDelete","channelRename","channelLock","channelUnlock","slowmode","channelTopic","channelParent","channelNSFW","threadCreate","threadArchive","threadLock","createInvite"].includes(action.action)) {
     action.channelId = message.channelId;
   }
   if (!action.messageId && action.action === "messageDelete" && referencedMessage?.id) {
@@ -1199,13 +1300,28 @@ async function askAstro(message, referencedMessage = null) {
       parameters: {
         type: "OBJECT",
         properties: {
-          action: { type: "STRING", enum: ["ban","unban","kick","timeout","timeoutRemove","purge","messageDelete","channelCreate","channelDelete","channelRename","channelLock","channelUnlock","slowmode","roleCreate","roleDelete","roleAdd","roleRemove","nickname"] },
+          action: { type: "STRING", enum: ["ban","unban","kick","timeout","timeoutRemove","purge","messageDelete","channelCreate","channelDelete","channelRename","channelLock","channelUnlock","slowmode","roleCreate","roleDelete","roleAdd","roleRemove","nickname","guildEdit","channelTopic","channelParent","channelNSFW","roleEdit","rolePermissions","channelPermission","threadCreate","threadArchive","threadLock","createInvite","voiceMute","voiceDeafen","voiceMove","voiceDisconnect"] },
           targetId: { type: "STRING", description: "Discord user ID from a real mention or verified context; required for member actions." },
           roleId: { type: "STRING", description: "Discord role ID from a real role mention or verified context." },
           channelId: { type: "STRING", description: "Discord channel ID from a real channel mention or verified context. Omit only when the current channel is clearly the target." },
           messageId: { type: "STRING", description: "ID of the exact message being replied to, when deleting a replied-to message." },
           name: { type: "STRING", description: "New role, channel, or nickname name." },
-          channelType: { type: "STRING", enum: ["text","voice","category"] },
+          channelType: { type: "STRING", enum: ["text","announcement","voice","stage","forum","category"] },
+          topic: { type: "STRING", description: "Channel topic, up to 1024 characters." },
+          description: { type: "STRING", description: "Server description." },
+          color: { type: "STRING", description: "Role hex color such as #8B5CF6." },
+          parentId: { type: "STRING", description: "Existing category channel ID." },
+          enabled: { type: "BOOLEAN", description: "Enable or disable a channel setting or voice state." },
+          hoist: { type: "BOOLEAN", description: "Show the role separately in the member list." },
+          mentionable: { type: "BOOLEAN", description: "Allow everyone to mention the role." },
+          allow: { type: "BOOLEAN", description: "For channelPermission, true grants and false denies the selected permissions." },
+          permissions: { type: "ARRAY", items: { type: "STRING", enum: ["ViewChannel","SendMessages","ReadMessageHistory","Connect","Speak","AttachFiles","EmbedLinks","ManageMessages","MentionEveryone","AddReactions","CreatePublicThreads","SendMessagesInThreads","UseApplicationCommands","Stream","UseVAD"] } },
+          verificationLevel: { type: "INTEGER", enum: [0,1,2,3,4] },
+          defaultNotifications: { type: "INTEGER", enum: [0,1] },
+          explicitContentFilter: { type: "INTEGER", enum: [0,1,2] },
+          afkTimeout: { type: "INTEGER", enum: [60,300,900,1800,3600] },
+          maxAge: { type: "INTEGER", description: "Invite expiry in seconds, 0 for never; maximum 604800." },
+          maxUses: { type: "INTEGER", description: "Maximum invite uses, 0 for unlimited." },
           durationMs: { type: "INTEGER", description: "Timeout duration in milliseconds; maximum 2419200000 (28 days)." },
           seconds: { type: "INTEGER", description: "Slowmode seconds, 0 through 21600." },
           count: { type: "INTEGER", description: "Number of recent messages to bulk-delete, 1 through 100." }
