@@ -1,5 +1,15 @@
 const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
+export function mergeGeminiFallbackModels(primaryModel, configuredFallbackModels = [], recommendedFallbackModels = []) {
+  const primary = String(primaryModel ?? "").trim();
+  const candidates = [
+    ...(Array.isArray(configuredFallbackModels) ? configuredFallbackModels : []),
+    ...(Array.isArray(recommendedFallbackModels) ? recommendedFallbackModels : [])
+  ];
+  return [...new Set(candidates.map(value => String(value ?? "").trim()).filter(Boolean))]
+    .filter(model => model !== primary);
+}
+
 export function getApiErrorStatus(error) {
   const direct = Number(error?.status ?? error?.statusCode ?? error?.code);
   if (Number.isInteger(direct) && direct >= 400 && direct <= 599) return direct;
