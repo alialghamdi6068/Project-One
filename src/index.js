@@ -101,6 +101,7 @@ const groqFallback = createGroqFallback({
   apiKey: config.groq?.apiKey,
   model: config.groq?.model || "llama-3.3-70b-versatile"
 });
+console.info("[ASTRO AI] Groq fallback: " + (groqFallback ? "enabled" : "DISABLED — ASTRO_GROQ_API_KEY is missing or invalid."));
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -1370,8 +1371,12 @@ client.on(Events.MessageCreate, async message => {
     await message.reply({
       content: quotaExhausted
         ? (lang(message.guildId) === "ar"
-          ? "حصة Gemini API خلصت أو وصلت حدّها. شيّك الاستخدام من https://aistudio.google.com/rate-limit وراجع حدودك والفوترة، وبعد تجديد الحصة جرّب مرة ثانية."
-          : "The Gemini API quota is exhausted. Check https://aistudio.google.com/rate-limit and review your limits and billing before trying again.")
+          ? (groqFallback
+            ? "Gemini وصل حد الحصة، وحاولت أحوّل الطلب إلى Groq لكن التحويل ما اكتمل. راجع سجل الاستضافة لخطأ Groq."
+            : "حصة Gemini خلصت، واحتياطي Groq مو مفعّل. أضف ASTRO_GROQ_API_KEY في متغيرات الاستضافة ثم أعد التشغيل.")
+          : (groqFallback
+            ? "Gemini quota is exhausted and the Groq fallback could not complete. Check the host logs for the Groq error."
+            : "Gemini quota is exhausted and Groq fallback is disabled. Set ASTRO_GROQ_API_KEY in the host environment and restart."))
         : temporaryAiFailure
         ? (lang(message.guildId) === "ar"
           ? "خدمة الذكاء الاصطناعي عليها ضغط حالياً، حاول بعد لحظات. سجل محادثاتك السابق محفوظ."
