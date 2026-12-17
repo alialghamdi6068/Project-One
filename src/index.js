@@ -3,7 +3,7 @@ import {
   PermissionsBitField, ChannelType, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle
 } from "discord.js";
 import { GoogleGenAI } from "@google/genai";
-import { generateWithFallback, isTemporaryAiError, isQuotaExhaustedAiError } from "./ai-resilience.js";
+import { createAiRecoveryTracker, generateWithFallback, isTemporaryAiError, isQuotaExhaustedAiError } from "./ai-resilience.js";
 import { auditProject, buildAuditContext, formatAuditReport } from "./project-audit.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -258,6 +258,18 @@ async function notifyOwner(title, description) {
     return false;
   }
 }
+
+const generateAiResponse = createAiRecoveryTracker({
+  generate: options => generateWithFallback(options),
+  onRecovery: async ({ recoveredAfter }) => {
+    const reason = recoveredAfter.type === "quota" ? "quota limit" : "temporary provider error";
+    console.info("[ASTRO AI] Gemini recovered after " + reason + ". AI is available again.");
+    await notifyOwner(
+      "ASTRO AI recovered",
+      "Gemini responded successfully after a previous " + reason + ". ASTRO is back to normal; no manual reset is needed."
+    );
+  }
+});
 
 const reportOwnerChange = createOwnerReporter({
   enabled: config.behavior.ownerReports !== false,
@@ -1143,7 +1155,7 @@ async function askAstro(message, referencedMessage = null) {
     }
   };
   if (!ai) throw new Error("Gemini is not configured. Add gemini.apiKey to config.local.js or ASTRO_GEMINI_API_KEY to the host startup variables.");
-  let generated = await generateWithFallback({    generateContent: params => ai.models.generateContent(params),
+  let generated = await generateAiResponse({    generateContent: params => ai.models.generateContent(params),
     primaryModel: config.gemini.model,
     fallbackModels: config.gemini.fallbackModels,
     request: geminiRequest,
@@ -1170,7 +1182,7 @@ async function askAstro(message, referencedMessage = null) {
     }
     const functionCallPart = { functionCall: { name: repositoryCall.name, args: repositoryCall.args ?? {} } };
     const functionResponsePart = { functionResponse: { name: repositoryCall.name, response: toolResult } };
-    generated = await generateWithFallback({
+    generated = await generateAiResponse({
       generateContent: params => ai.models.generateContent(params),
       primaryModel: config.gemini.model,
       fallbackModels: config.gemini.fallbackModels,
