@@ -4,7 +4,7 @@ import {
 } from "discord.js";
 import { GoogleGenAI } from "@google/genai";
 import { createAiRecoveryTracker, generateWithProviderFallback, isTemporaryAiError, isQuotaExhaustedAiError } from "./ai-resilience.js";
-import { createGrokFallback } from "./grok-fallback.js";
+import { createGroqFallback } from "./groq-fallback.js";
 import { auditProject, buildAuditContext, formatAuditReport } from "./project-audit.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -97,9 +97,9 @@ if (getNeuralStats(neuralState).curriculumExamples !== neuralExamplesBeforeTrain
 const ai = config.gemini?.apiKey && config.gemini.apiKey !== "PUT_GEMINI_API_KEY_HERE"
   ? new GoogleGenAI({ apiKey: config.gemini.apiKey })
   : null;
-const grokFallback = createGrokFallback({
-  apiKey: config.xai?.apiKey,
-  model: config.xai?.model || "grok-4.7"
+const groqFallback = createGroqFallback({
+  apiKey: config.groq?.apiKey,
+  model: config.groq?.model || "llama-3.3-70b-versatile"
 });
 const client = new Client({
   intents: [
@@ -266,21 +266,21 @@ async function notifyOwner(title, description) {
 
 async function generateWithProviders(options) {
   if (!ai) {
-    if (!grokFallback) {
-      throw new Error("No AI provider is configured. Add Gemini or XAI_API_KEY to the host environment.");
+    if (!groqFallback) {
+      throw new Error("No AI provider is configured. Add Gemini or GROQ_API_KEY to the host environment.");
     }
-    console.warn("[ASTRO AI] Gemini is not configured; using Grok as the only available provider.");
-    return grokFallback({ request: options.request });
+    console.warn("[ASTRO AI] Gemini is not configured; using Groq as the only available provider.");
+    return groqFallback({ request: options.request });
   }
 
   const result = await generateWithProviderFallback({
     ...options,
-    fallbackProvider: grokFallback
+    fallbackProvider: groqFallback
       ? async ({ request, error }) => {
           console.warn("[ASTRO AI] Gemini models unavailable (" +
             (isQuotaExhaustedAiError(error) ? "quota exhausted" : "temporary error") +
-            "); switching to Grok.");
-          return grokFallback({ request });
+            "); switching to Groq.");
+          return groqFallback({ request });
         }
       : undefined
   });
@@ -1182,7 +1182,7 @@ async function askAstro(message, referencedMessage = null) {
       ...(availableTools.length ? { tools: availableTools } : {})
     }
   };
-  if (!ai && !grokFallback) throw new Error("No AI provider is configured. Add ASTRO_GEMINI_API_KEY or ASTRO_GROK_API_KEY to the host environment variables.");
+  if (!ai && !groqFallback) throw new Error("No AI provider is configured. Add ASTRO_GEMINI_API_KEY or ASTRO_GROK_API_KEY to the host environment variables.");
   let generated = await generateAiResponse({    generateContent: params => ai.models.generateContent(params),
     primaryModel: config.gemini.model,
     fallbackModels: config.gemini.fallbackModels,
