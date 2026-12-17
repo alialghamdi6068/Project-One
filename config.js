@@ -1,4 +1,5 @@
 import exampleConfig from "./config.example.js";
+import { mergeGeminiFallbackModels } from "./src/ai-resilience.js";
 
 let localConfig = {};
 try {
@@ -78,8 +79,16 @@ const config = applyEnvironmentConfig(mergeConfig(exampleConfig, localConfig));
 if (["gemini-2.5-flash", "gemini-2.5-flash-lite"].includes(config.gemini.model)) {
   config.gemini.model = exampleConfig.gemini.model;
 }
-if (!Array.isArray(config.gemini.fallbackModels)) {
-  config.gemini.fallbackModels = [...exampleConfig.gemini.fallbackModels];
-}
+
+const recommendedFallbackModels = [
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite"
+];
+config.gemini.fallbackModels = mergeGeminiFallbackModels(
+  config.gemini.model,
+  config.gemini.fallbackModels,
+  recommendedFallbackModels
+);
 
 export default config;
