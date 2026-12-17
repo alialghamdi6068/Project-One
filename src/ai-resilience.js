@@ -4,13 +4,20 @@ export function getApiErrorStatus(error) {
   const direct = Number(error?.status ?? error?.statusCode ?? error?.code);
   if (Number.isInteger(direct) && direct >= 400 && direct <= 599) return direct;
   const message = String(error?.message ?? "");
-  const match = message.match(/"code"\s*:\s*(\d{3})/);
+  const match = message.match(/"code"\\s*:\\s*(\\d{3})/);
   return match ? Number(match[1]) : null;
 }
 
 export function isQuotaExhaustedAiError(error) {
-  const message = String(error?.message ?? "");
-  return /exceeded your current quota|quota.{0,40}(exceed|exhaust|limit)|resource_exhausted/i.test(message);
+  const message = String(error?.message ?? "").toLowerCase();
+
+  // Google also uses RESOURCE_EXHAUSTED for short-lived RPM/TPM throttling.
+  // Those errors must be retried, not mislabeled as a permanently exhausted quota.
+  if (/(per[- ]minute|requests per minute|tokens per minute|rpm|tpm|retry[- ]after|retry in|try again in)/i.test(message)) {
+    return false;
+  }
+
+  return /exceeded your current quota|daily quota|quota.{0,80}(exceed|exhaust)|billing.{0,40}(limit|quota)/i.test(message);
 }
 
 export function isTemporaryAiError(error) {
@@ -43,7 +50,7 @@ export async function generateWithFallback({
         return { response, model };
       } catch (error) {
         lastError = error;
-        // Quotas are model-specific: skip retries for this model, then try the next configured model.
+        // Only a genuinely exhausted daily/project quota skips retries.
         if (isQuotaExhaustedAiError(error)) break;
         if (!isTemporaryAiError(error)) throw error;
         if (attempt + 1 < attempts) await sleep(baseDelay * (2 ** attempt));
