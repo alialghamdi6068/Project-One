@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateWithFallback, isQuotaExhaustedAiError } from "../src/ai-resilience.js";
+import { generateWithFallback, isQuotaExhaustedAiError, isTemporaryAiError } from "../src/ai-resilience.js";
 
 test("retries temporary Gemini 503 responses and succeeds on the next attempt", async () => {
   let calls = 0;
@@ -69,8 +69,7 @@ test("does not retry permanent client errors", async () => {
   assert.equal(calls, 1);
 });
 
-
-test("skips an exhausted model without retrying and succeeds with a different model", async () => {
+test("skips a genuinely exhausted quota without retrying and succeeds with a different model", async () => {
   const error = new Error('ApiError: {"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details.","status":"RESOURCE_EXHAUSTED"}}');
   assert.equal(isQuotaExhaustedAiError(error), true);
   const attempted = [];
@@ -84,7 +83,7 @@ test("skips an exhausted model without retrying and succeeds with a different mo
     fallbackModels: ["gemini-fallback"],
     request: {},
     attemptsPerModel: 3,
-    sleep: async () => { throw new Error("Quota errors must not be retried."); }
+    sleep: async () => { throw new Error("Exhausted quotas must not be retried."); }
   });
   assert.deepEqual(attempted, ["gemini-primary", "gemini-fallback"]);
   assert.equal(result.model, "gemini-fallback");
@@ -100,12 +99,36 @@ test("reports quota exhaustion when every configured model is exhausted", async 
     fallbackModels: ["gemini-fallback"],
     request: {},
     attemptsPerModel: 3,
-    sleep: async () => { throw new Error("Quota errors must not be retried."); }
+    sleep: async () => { throw new Error("Exhausted quotas must not be retried."); }
   }), received => received === error);
   assert.equal(calls, 2);
+});
+
+test("treats RESOURCE_EXHAUSTED per-minute throttling as temporary, not exhausted quota", async () => {
+  const error = new Error('ApiError: {"error":{"code":429,"message":"Quota exceeded for metric GenerateRequestsPerMinutePerProjectPerModel. Retry in 20 seconds.","status":"RESOURCE_EXHAUSTED"}}');
+  assert.equal(isQuotaExhaustedAiError(error), false);
+  assert.equal(isTemporaryAiError(error), true);
+
+  let calls = 0;
+  const result = await generateWithFallback({
+    generateContent: async () => {
+      calls += 1;
+      if (calls === 1) throw error;
+      return { text: "recovered after throttling" };
+    },
+    primaryModel: "gemini-primary",
+    fallbackModels: [],
+    request: {},
+    attemptsPerModel: 2,
+    delayMs: 0,
+    sleep: async () => {}
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.response.text, "recovered after throttling");
 });
 
 test("ordinary temporary rate limits remain retryable", async () => {
   const error = Object.assign(new Error("Too many requests"), { status: 429 });
   assert.equal(isQuotaExhaustedAiError(error), false);
+  assert.equal(isTemporaryAiError(error), true);
 });
