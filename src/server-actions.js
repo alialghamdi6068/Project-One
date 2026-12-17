@@ -91,8 +91,13 @@ export function parseServerAction(content, currentChannelId, ignoredUserIds = []
     return id && seconds >= 0 && seconds <= 21600 ? { action: "slowmode", channelId: id, seconds } : null;
   }
 
-  if (/(?:انشئ|أنشئ|سو|سوي|create)\s+(?:رتبة|رول|role)/iu.test(text)) {
-    const name = cleanName(text.replace(/^.*?(?:رتبة|رول|role)\s*/iu, "").replace(/^(?:اسمها|اسمه|باسم)\s*/iu, "").split(/\s+(?:لون|color)\s+/iu)[0]);
+  const roleCreateIntent = /(?:انشئ|أنشئ|أنشأ|سو|سوي|سوّي|سولي|سويلي|اعمل|create|make|ابي|أبي|ابغى|أبغى|ودي)(?:\s+(?:لي|جديدة|جديده|new|تسوي|تسويلي)){0,3}\s+(?:رتبة|رتبه|رول|role)/iu;
+  if (roleCreateIntent.test(text)) {
+    const roleNameMatch = text.match(/(?:رتبة|رتبه|رول|role)\s*(?:(?:اسمها|اسمه|باسم|اسم)\s*)?(.+)?$/iu);
+    const rawName = String(roleNameMatch?.[1] ?? "")
+      .split(/\s+(?:لونها?|color)\s+/iu)[0]
+      .replace(/[،,.!?؟]+$/u, "");
+    const name = cleanName(rawName);
     return name ? { action: "roleCreate", name } : null;
   }
   if (/(?:احذف|امسح|delete)\s+(?:الرتبة|رتبة|الرول|رول|role)/iu.test(text)) {
