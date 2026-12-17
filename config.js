@@ -85,10 +85,12 @@ const recommendedFallbackModels = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite"
 ];
+const hasExplicitFallbackEnvironment = typeof process.env.ASTRO_GEMINI_FALLBACK_MODELS === "string" &&
+  process.env.ASTRO_GEMINI_FALLBACK_MODELS.trim().length > 0;
 config.gemini.fallbackModels = mergeGeminiFallbackModels(
   config.gemini.model,
   config.gemini.fallbackModels,
-  recommendedFallbackModels
+  hasExplicitFallbackEnvironment ? [] : recommendedFallbackModels
 );
 
 export default config;
