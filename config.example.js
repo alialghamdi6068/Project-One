@@ -17,6 +17,10 @@ export default {
       "gemini-3.1-flash-lite"
     ]
   },
+  xai: {
+    apiKey: "PUT_XAI_API_KEY_HERE",
+    model: "grok-4.7"
+  },
   github: {
     token: "PUT_GITHUB_TOKEN_HERE"
   },
