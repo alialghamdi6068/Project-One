@@ -14,7 +14,7 @@ export function getApiErrorStatus(error) {
   const direct = Number(error?.status ?? error?.statusCode ?? error?.code);
   if (Number.isInteger(direct) && direct >= 400 && direct <= 599) return direct;
   const message = String(error?.message ?? "");
-  const match = message.match(/"code"\\s*:\\s*(\\d{3})/);
+  const match = message.match(/"code"\s*:\s*(\d{3})/);
   return match ? Number(match[1]) : null;
 }
 
