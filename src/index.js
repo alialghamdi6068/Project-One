@@ -1225,7 +1225,7 @@ async function askAstro(message, referencedMessage = null) {
     attemptsPerModel: 3,
     delayMs: 600
   });
-  const requestedCalls = generated.provider === "Groq" ? [] : (generated.response.functionCalls ?? []);
+  const requestedCalls = generated.response.functionCalls ?? [];
   const toolCallParts = [];
   const toolResponseParts = [];
   for (const call of requestedCalls.slice(0, 4)) {
