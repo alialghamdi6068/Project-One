@@ -128,7 +128,15 @@ export function permissionForAction(action) {
     channelLock: FLAGS.ManageRoles, channelUnlock: FLAGS.ManageRoles,
     slowmode: FLAGS.ManageChannels, roleCreate: FLAGS.ManageRoles,
     roleDelete: FLAGS.ManageRoles, roleAdd: FLAGS.ManageRoles,
-    roleRemove: FLAGS.ManageRoles, nickname: FLAGS.ManageNicknames
+    roleRemove: FLAGS.ManageRoles, nickname: FLAGS.ManageNicknames,
+    guildEdit: FLAGS.ManageGuild, channelTopic: FLAGS.ManageChannels,
+    channelParent: FLAGS.ManageChannels, channelNSFW: FLAGS.ManageChannels,
+    roleEdit: FLAGS.ManageRoles, rolePermissions: FLAGS.ManageRoles,
+    channelPermission: FLAGS.ManageRoles,
+    threadCreate: FLAGS.CreatePublicThreads, threadArchive: FLAGS.ManageThreads,
+    threadLock: FLAGS.ManageThreads, createInvite: FLAGS.CreateInstantInvite,
+    voiceMute: FLAGS.MuteMembers, voiceDeafen: FLAGS.DeafenMembers,
+    voiceMove: FLAGS.MoveMembers, voiceDisconnect: FLAGS.MoveMembers
   };
   return map[action] ?? null;
 }
