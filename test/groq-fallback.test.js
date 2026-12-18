@@ -52,7 +52,7 @@ test("Groq fallback bounds oversized history and keeps the newest messages", asy
   const sentChars = body.input.reduce((sum, message) => sum + message.content.reduce((n, part) => n + part.text.length, 0), 0);
 
   assert.ok(body.input.length <= 12);
-  assert.ok(sentChars + body.instructions.length <= 24000);
+  assert.ok(sentChars + body.instructions.length <= 64000);
   assert.equal(body.instructions.length, 5000);
   assert.equal(body.max_output_tokens, 512);
   assert.match(body.input.at(-1).content[0].text, /Message 19/);
@@ -182,4 +182,28 @@ test("Groq preserves owner training, relevant Markdown skills, and full core pol
   assert.ok(body.instructions.length > 2500);
   assert.ok(body.instructions.length + body.input.reduce((sum, item) =>
     sum + item.content.reduce((n, part) => n + part.text.length, 0), 0) <= 24000);
+});
+
+
+test("Groq keeps ASTRO's custom response and personality rules beyond the old 18k instruction cap", async () => {
+  let body;
+  const groq = createGroqFallback({
+    apiKey: "test-key",
+    fetchImpl: async (_url, options) => {
+      body = JSON.parse(options.body);
+      return { ok: true, status: 200, json: async () => ({ output_text: "تم." }) };
+    }
+  });
+  const systemInstruction = "CORE RULES\\n" + "x".repeat(19000) +
+    "\\nCUSTOM RESPONSE RULE: When asked about the model, reply exactly: كب لقافه ذي اسرار المهنه" +
+    "\\nPERSONALITY RULE: Reply in natural Saudi Arabic.";
+  await groq({
+    request: {
+      contents: [{ role: "user", parts: [{ text: "وش موديلك؟" }] }],
+      config: { systemInstruction, maxOutputTokens: 512 }
+    }
+  });
+  assert.match(body.instructions, /CUSTOM RESPONSE RULE: When asked about the model/);
+  assert.match(body.instructions, /PERSONALITY RULE: Reply in natural Saudi Arabic/);
+  assert.ok(body.instructions.length > 18000);
 });
