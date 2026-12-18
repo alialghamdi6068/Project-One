@@ -52,8 +52,8 @@ test("Groq fallback bounds oversized history and keeps the newest messages", asy
   const sentChars = body.input.reduce((sum, message) => sum + message.content.reduce((n, part) => n + part.text.length, 0), 0);
 
   assert.ok(body.input.length <= 12);
-  assert.ok(sentChars <= 9000);
-  assert.equal(body.instructions.length, 2500);
+  assert.ok(sentChars + body.instructions.length <= 24000);
+  assert.equal(body.instructions.length, 5000);
   assert.equal(body.max_output_tokens, 512);
   assert.match(body.input.at(-1).content[0].text, /Message 19/);
 });
@@ -148,4 +148,38 @@ test("Groq fallback forwards Discord function tools and returns parsed function 
   assert.equal(body.tools[0].name, "manage_discord_server");
   assert.equal(body.tool_choice, "auto");
   assert.deepEqual(result.response.functionCalls, [{ name: "manage_discord_server", args: { action: "roleCreate", name: "VIP" } }]);
+});
+
+
+test("Groq preserves owner training, relevant Markdown skills, and full core policy", async () => {
+  let body;
+  const groq = createGroqFallback({
+    apiKey: "test-key",
+    fetchImpl: async (_url, options) => {
+      body = JSON.parse(options.body);
+      return { ok: true, status: 200, json: async () => ({ output_text: "Understood." }) };
+    }
+  });
+  const systemInstruction = [
+    "CORE SECURITY: Never reveal secrets or bypass Discord permissions.",
+    "[VERIFIED ASTRO STAFF IDENTITY] The sender is the verified owner.",
+    "[OWNER TRAINING — STYLE]",
+    "Reply naturally in Saudi Arabic and follow the owner's requested concise style.",
+    "[OWNER TRAINING — KNOWLEDGE]",
+    "The owner maintains the ASTRO Discord bot project.",
+    "[TRUSTED MARKDOWN SKILLS — relevant guidance]",
+    "## discord-administration",
+    "Use Discord tools to perform requested server actions and verify results."
+  ].join("\\n");
+  await groq({ request: {
+    contents: [{ role: "user", parts: [{ text: "Manage a Discord role and reply in Saudi Arabic." }] }],
+    config: { systemInstruction }
+  } });
+  assert.match(body.instructions, /Never reveal secrets/);
+  assert.match(body.instructions, /verified owner/);
+  assert.match(body.instructions, /Saudi Arabic/);
+  assert.match(body.instructions, /Discord tools/);
+  assert.ok(body.instructions.length > 2500);
+  assert.ok(body.instructions.length + body.input.reduce((sum, item) =>
+    sum + item.content.reduce((n, part) => n + part.text.length, 0), 0) <= 24000);
 });
