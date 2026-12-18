@@ -1,5 +1,6 @@
-const GROQ_MAX_INPUT_CHARS = 9000;
-const GROQ_MAX_INSTRUCTION_CHARS = 2500;
+const GROQ_MAX_TOTAL_INPUT_CHARS = 24000;
+const GROQ_MAX_INSTRUCTION_CHARS = 18000;
+const GROQ_MAX_HISTORY_CHARS = GROQ_MAX_TOTAL_INPUT_CHARS - GROQ_MAX_INSTRUCTION_CHARS;
 const GROQ_MAX_HISTORY_MESSAGES = 12;
 const GROQ_MAX_OUTPUT_TOKENS = 512;
 const GROQ_MAX_TOOL_RESULT_CHARS = 1200;
@@ -28,7 +29,67 @@ function toGroqTools(tools = []) {
   })));
 }
 
-function toGroqInput(contents = []) {
+function tokenize(value) {
+  return new Set(String(value ?? "").toLocaleLowerCase().match(/[\p{L}\p{N}_+#.-]{2,}/gu) ?? []);
+}
+
+function relevanceScore(value, queryTokens) {
+  const tokens = tokenize(value);
+  let score = 0;
+  for (const token of queryTokens) if (tokens.has(token)) score += 1;
+  return score;
+}
+
+// Keep the complete core policy first, then select relevant training and skills.
+// This avoids the old fixed 2,500-character cut that silently removed almost all owner context.
+export function selectGroqInstructions(instruction, query = "", maxChars = GROQ_MAX_INSTRUCTION_CHARS) {
+  const source = String(instruction ?? "").trim();
+  if (source.length <= maxChars) return source;
+  const markers = [
+    "[OWNER TRAINING — STYLE]",
+    "[OWNER TRAINING — KNOWLEDGE]",
+    "[OWNER TRAINING — PROGRAMMING]",
+    "[TRUSTED MARKDOWN SKILLS",
+    "[LOCAL NEURAL NETWORK",
+    "[NEURAL CURRICULUM"
+  ];
+  const positions = markers.map(marker => ({ marker, index: source.indexOf(marker) }))
+    .filter(item => item.index >= 0)
+    .sort((a, b) => a.index - b.index);
+  if (!positions.length) return source.slice(0, maxChars);
+
+  const core = source.slice(0, positions[0].index).trim();
+  let remaining = maxChars - core.length;
+  if (remaining <= 0) return core.slice(0, maxChars);
+
+  const sections = positions.map((item, index) => ({
+    marker: item.marker,
+    text: source.slice(item.index, positions[index + 1]?.index ?? source.length).trim()
+  }));
+  const queryTokens = tokenize(query);
+  const priority = section => {
+    if (section.marker.includes("STYLE")) return 1000;
+    if (section.marker.includes("KNOWLEDGE")) return 700 + relevanceScore(section.text, queryTokens);
+    if (section.marker.includes("PROGRAMMING")) return 650 + relevanceScore(section.text, queryTokens);
+    if (section.marker.includes("TRUSTED MARKDOWN")) return 800 + relevanceScore(section.text, queryTokens);
+    if (section.marker.includes("NEURAL CURRICULUM")) return 300 + relevanceScore(section.text, queryTokens);
+    return 200 + relevanceScore(section.text, queryTokens);
+  };
+  const selected = [];
+  for (const section of sections.sort((a, b) => priority(b) - priority(a))) {
+    if (remaining <= 0) break;
+    if (section.text.length <= remaining) {
+      selected.push(section.text);
+      remaining -= section.text.length;
+    } else if (section.marker.includes("STYLE") || section.marker.includes("TRUSTED MARKDOWN")) {
+      selected.push(section.text.slice(0, remaining));
+      remaining = 0;
+    }
+  }
+  return [core, ...selected].filter(Boolean).join("\n\n");
+}
+
+function toGroqInput(contents = [], maxChars = GROQ_MAX_HISTORY_CHARS) {
   const messages = [];
   for (const item of contents) {
     const parts = [];
@@ -36,47 +97,32 @@ function toGroqInput(contents = []) {
       if (typeof part?.text === "string" && part.text) {
         parts.push(part.text);
       } else if (part?.inlineData?.data) {
-        // Avoid unexpectedly large image payloads on the free-tier TPM budget.
-        parts.push("[An image was attached, but image forwarding is disabled in the Groq fallback to keep requests within token limits.]");
+        parts.push("[An image was attached. Image understanding is unavailable in this Groq fallback; use Gemini for image analysis.]");
       } else if (part?.functionCall) {
         const name = String(part.functionCall.name ?? "tool");
         let args;
-        try {
-          args = JSON.stringify(part.functionCall.args ?? {});
-        } catch {
-          args = "{}";
-        }
+        try { args = JSON.stringify(part.functionCall.args ?? {}); } catch { args = "{}"; }
         parts.push("Assistant requested tool " + name + " with arguments: " + String(args).slice(0, GROQ_MAX_TOOL_RESULT_CHARS));
       } else if (part?.functionResponse) {
         const name = String(part.functionResponse.name ?? "tool");
         let result;
-        try {
-          result = JSON.stringify(part.functionResponse.response ?? {});
-        } catch {
-          result = "[unserializable tool result]";
-        }
+        try { result = JSON.stringify(part.functionResponse.response ?? {}); } catch { result = "[unserializable tool result]"; }
         parts.push("Tool result for " + name + ": " + String(result).slice(0, GROQ_MAX_TOOL_RESULT_CHARS));
       }
     }
     const text = parts.join("\n").trim();
-    if (text) messages.push({
-      role: item?.role === "model" ? "assistant" : "user",
-      content: text
-    });
+    if (text) messages.push({ role: item?.role === "model" ? "assistant" : "user", content: text });
   }
 
-  // Keep the newest turns first when allocating the strict character budget.
   const recent = messages.slice(-GROQ_MAX_HISTORY_MESSAGES);
-  let remaining = GROQ_MAX_INPUT_CHARS;
+  let remaining = maxChars;
   const selected = [];
   for (let index = recent.length - 1; index >= 0 && remaining > 0; index--) {
     const message = recent[index];
     const allowance = Math.min(remaining, message.content.length);
     if (!allowance) continue;
-    const content = allowance < message.content.length
-      ? message.content.slice(-allowance)
-      : message.content;
-    selected.push({ role: message.role, content: content || "[Earlier context omitted to fit Groq token limits.]" });
+    const content = allowance < message.content.length ? message.content.slice(-allowance) : message.content;
+    selected.push({ role: message.role, content });
     remaining -= content.length;
   }
   return selected.reverse().map(message => ({
@@ -96,11 +142,14 @@ export function createGroqFallback({
   if (typeof fetchImpl !== "function") throw new TypeError("fetchImpl must be a function.");
 
   return async function generateWithGroq({ request } = {}) {
-    const input = toGroqInput(request?.contents ?? []);
+    const rawContents = request?.contents ?? [];
+    const lastUserText = [...rawContents].reverse().find(item => item?.role === "user")
+      ?.parts?.map(part => part?.text ?? "").join("\n") ?? "";
+    const systemInstruction = selectGroqInstructions(request?.config?.systemInstruction, lastUserText);
+    const instructionChars = systemInstruction.length;
+    const input = toGroqInput(rawContents, Math.max(0, GROQ_MAX_TOTAL_INPUT_CHARS - instructionChars));
     if (!input.length) throw new Error("Groq fallback received an empty prompt.");
 
-    const systemInstruction = String(request?.config?.systemInstruction ?? "")
-      .slice(0, GROQ_MAX_INSTRUCTION_CHARS);
     const body = {
       model,
       input,
@@ -118,20 +167,14 @@ export function createGroqFallback({
 
     const response = await fetchImpl("https://api.groq.com/openai/v1/responses", {
       method: "POST",
-      headers: {
-        Authorization: "Bearer " + key,
-        "Content-Type": "application/json"
-      },
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs)
     });
 
     let payload;
-    try {
-      payload = await response.json();
-    } catch {
-      throw new Error("Groq API returned an unreadable response (HTTP " + response.status + ").");
-    }
+    try { payload = await response.json(); }
+    catch { throw new Error("Groq API returned an unreadable response (HTTP " + response.status + ")."); }
     if (!response.ok) {
       const detail = payload?.error?.message ?? payload?.message ?? JSON.stringify(payload?.error ?? {}) ?? "Unknown Groq API error";
       const error = new Error("Groq API error (HTTP " + response.status + "): " + String(detail).slice(0, 500));
@@ -144,26 +187,17 @@ export function createGroqFallback({
       .filter(item => item?.type === "message")
       .flatMap(item => item.content ?? [])
       .filter(item => item?.type === "output_text" && typeof item.text === "string")
-      .map(item => item.text)
-      .join("\n")
-      .trim() || String(payload?.output_text ?? "").trim();
+      .map(item => item.text).join("\n").trim() || String(payload?.output_text ?? "").trim();
     const functionCalls = output
       .filter(item => item?.type === "function_call" && typeof item.name === "string")
       .map(item => {
         let args = {};
-        try {
-          args = typeof item.arguments === "string" ? JSON.parse(item.arguments) : (item.arguments ?? {});
-        } catch {
-          args = {};
-        }
+        try { args = typeof item.arguments === "string" ? JSON.parse(item.arguments) : (item.arguments ?? {}); }
+        catch { args = {}; }
         return { name: item.name, args };
       });
     if (!text && !functionCalls.length) throw new Error("Groq returned no text or function call.");
 
-    return {
-      response: { text, functionCalls },
-      model: payload.model ?? model,
-      provider: "Groq"
-    };
+    return { response: { text, functionCalls }, model: payload.model ?? model, provider: "Groq" };
   };
 }
