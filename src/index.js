@@ -1095,9 +1095,21 @@ async function handleConversationalModeration(message, aiAction = null) {
         await role.edit(edit);
         return "تم تحديث إعدادات رتبة " + role.name + ".";
       }
-      case "rolePermissions":
-        await role.setPermissions(PermissionsBitField.resolve(action.permissions), reason);
-        return "تم تحديث صلاحيات رتبة " + role.name + ".";
+      case "rolePermissions": {
+        const requested = PermissionsBitField.resolve(action.permissions);
+        const mode = action.permissionMode ?? "add";
+        let nextPermissions;
+        if (mode === "remove") {
+          nextPermissions = role.permissions.bitfield & ~requested;
+        } else if (mode === "replace") {
+          nextPermissions = requested;
+        } else {
+          nextPermissions = role.permissions.bitfield | requested;
+        }
+        await role.setPermissions(nextPermissions, reason);
+        const modeText = mode === "remove" ? "شلت" : mode === "replace" ? "استبدلت" : "أضفت";
+        return "تم " + modeText + " صلاحيات رتبة " + role.name + " بنجاح.";
+      }
       case "channelPermission": {
         const overwrite = Object.fromEntries(action.permissions.map(permissionName => [permissionName, Boolean(action.allow)]));
         await action.resolvedChannel.permissionOverwrites.edit(action.permissionTarget, overwrite, { reason });
@@ -1326,7 +1338,8 @@ async function askAstro(message, referencedMessage = null) {
           hoist: { type: "BOOLEAN", description: "Show the role separately in the member list." },
           mentionable: { type: "BOOLEAN", description: "Allow everyone to mention the role." },
           allow: { type: "BOOLEAN", description: "For channelPermission, true grants and false denies the selected permissions." },
-          permissions: { type: "ARRAY", items: { type: "STRING", enum: ["ViewChannel","SendMessages","ReadMessageHistory","Connect","Speak","AttachFiles","EmbedLinks","ManageMessages","MentionEveryone","AddReactions","CreatePublicThreads","SendMessagesInThreads","UseApplicationCommands","Stream","UseVAD"] } },
+          permissions: { type: "ARRAY", description: "Discord permission flag names to add, remove, or set on a role. Supports all Discord.js PermissionsBitField.Flags names, including Administrator, ManageRoles, ManageChannels, ManageGuild, ManageMessages, BanMembers, KickMembers, ModerateMembers, ViewChannel, SendMessages, Connect, Speak, and all other server permission flags.", items: { type: "STRING", enum: ["CreateInstantInvite","KickMembers","BanMembers","Administrator","ManageChannels","ManageGuild","AddReactions","ViewAuditLog","PrioritySpeaker","Stream","ViewChannel","SendMessages","SendTTSMessages","ManageMessages","EmbedLinks","AttachFiles","ReadMessageHistory","MentionEveryone","UseExternalEmojis","ViewGuildInsights","Connect","Speak","MuteMembers","DeafenMembers","MoveMembers","UseVAD","ChangeNickname","ManageNicknames","ManageRoles","ManageWebhooks","ManageEmojisAndStickers","UseApplicationCommands","RequestToSpeak","ManageEvents","ManageThreads","CreatePublicThreads","CreatePrivateThreads","UseExternalStickers","SendMessagesInThreads","UseEmbeddedActivities","ModerateMembers","ViewCreatorMonetizationAnalytics","UseSoundboard","CreateGuildExpressions","CreateEvents","UseExternalSounds","SendVoiceMessages","SendPolls","UseExternalApps","PinMessages","BypassSlowmode"] } },
+          permissionMode: { type: "STRING", enum: ["add","remove","replace"], description: "For rolePermissions: add keeps existing permissions and grants these; remove revokes only these; replace sets exactly this list. Defaults to add." },
           verificationLevel: { type: "INTEGER", description: "Discord verification level: 0 (none), 1 (low), 2 (medium), 3 (high), or 4 (very high)." },
           defaultNotifications: { type: "INTEGER", description: "Default notification level: 0 (all messages) or 1 (only mentions)." },
           explicitContentFilter: { type: "INTEGER", description: "Explicit content filter level: 0 (disabled), 1 (members without roles), or 2 (all members)." },
