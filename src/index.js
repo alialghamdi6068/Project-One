@@ -1184,6 +1184,69 @@ async function handleConversationalModeration(message, aiAction = null) {
   return aiAction ? "تم تنفيذ الإجراء بنجاح." : true;
 }
 
+async function buildGuildServerContext(message, senderMember) {
+  const guild = message.guild;
+  if (!guild) return "";
+  const isGuildOwner = message.author.id === guild.ownerId;
+  const canInspectInvites = isGuildOwner ||
+    Boolean(senderMember?.permissions?.has(PermissionsBitField.Flags.ManageGuild));
+  let members;
+  try {
+    members = await guild.members.fetch();
+  } catch (error) {
+    console.warn("[ASTRO] Could not fetch all guild members:", error.message);
+    members = guild.members.cache;
+  }
+  const bots = [...members.values()].filter(member => member.user.bot).slice(0, 100)
+    .map(member => member.user.tag + " (ID: " + member.id + ")");
+  const roles = [...guild.roles.cache.values()].filter(role => role.id !== guild.id)
+    .sort((a, b) => b.position - a.position).slice(0, 80)
+    .map(role => role.name + " (ID: " + role.id + ")");
+  const channels = [...guild.channels.cache.values()].slice(0, 100)
+    .map(channel => channel.name + " [" + channel.type + "] (ID: " + channel.id + ")");
+  const lines = [
+    "[LIVE DISCORD SERVER CONTEXT — fetched from this guild]",
+    "Server name: " + guild.name,
+    "Server ID: " + guild.id,
+    "Server owner ID: " + guild.ownerId,
+    "Server icon URL: " + (guild.iconURL({ size: 1024 }) || "No icon"),
+    "Description: " + (guild.description || "No description"),
+    "Member count: " + (guild.memberCount ?? "Unknown"),
+    "Requester is actual server owner: " + (isGuildOwner ? "YES" : "NO"),
+    "Requester has Administrator: " + Boolean(senderMember?.permissions?.has(PermissionsBitField.Flags.Administrator)),
+    "Requester has ManageGuild: " + Boolean(senderMember?.permissions?.has(PermissionsBitField.Flags.ManageGuild)),
+    "Fetched bot count (list capped at 100): " + bots.length,
+    "Bots: " + (bots.join("; ") || "No bots found in available member data"),
+    "Roles (up to 80): " + (roles.join("; ") || "None"),
+    "Channels (up to 100): " + (channels.join("; ") || "None"),
+    "Boost tier: " + guild.premiumTier,
+    "Boost count: " + guild.premiumSubscriptionCount,
+    "Verification level: " + guild.verificationLevel,
+    "Server features: " + (guild.features.join(", ") || "None")
+  ];
+  if (canInspectInvites) {
+    const botMember = guild.members.me;
+    const canFetch = botMember?.permissions?.has(PermissionsBitField.Flags.ManageGuild) ||
+      botMember?.permissions?.has(PermissionsBitField.Flags.ManageChannels);
+    if (canFetch) {
+      try {
+        const invites = await guild.invites.fetch();
+        lines.push("Existing invites: " + ([...invites.values()].slice(0, 80)
+          .map(invite => invite.url + " (uses: " + (invite.uses ?? "unknown") + ", channel: " + (invite.channel?.name || "unknown") + ")")
+          .join("; ") || "No invites found"));
+      } catch (error) {
+        lines.push("Existing invites unavailable: " + error.message);
+      }
+    } else {
+      lines.push("Existing invites unavailable: ASTRO lacks ManageGuild or ManageChannels.");
+    }
+  } else {
+    lines.push("Existing invites hidden: requester is not the server owner or a ManageGuild administrator.");
+  }
+  lines.push("[END LIVE DISCORD SERVER CONTEXT]");
+  return lines.join("\n");
+}
+
 async function askAstro(message, referencedMessage = null) {
   const key = (message.guildId ?? "dm") + ":" + message.author.id;
   const history = Array.isArray(conversations[key])
@@ -1197,6 +1260,12 @@ async function askAstro(message, referencedMessage = null) {
   const senderMember = message.guildId ? await message.guild.members.fetch(message.author.id).catch(() => message.member) : null;
   const senderProfileContext = buildDiscordProfileContext({ user: senderUser, member: senderMember, label: "the current message author" });
   const senderStaffIdentityContext = buildBotStaffIdentity(message.author.id, ownerId, botAccess);
+  const guildOwnerIdentityContext = message.guild
+    ? (message.author.id === message.guild.ownerId
+      ? "[VERIFIED SERVER OWNER] The current requester is the actual owner of this Discord server because their ID matches guild.ownerId. Recognize them as this server's owner. This identity is separate from ASTRO Bot Owner."
+      : "[SERVER OWNER CHECK] The current requester is not this server's owner. The verified server owner ID is " + message.guild.ownerId + ".")
+    : "";
+  const guildServerContext = await buildGuildServerContext(message, senderMember);
   const mentionedProfileSections = [];
   for (const mentionedUser of [...message.mentions.users.values()].filter(user => user.id !== client.user.id && user.id !== message.author.id).slice(0, 3)) {
     const fullUser = await client.users.fetch(mentionedUser.id).catch(() => mentionedUser);
@@ -1306,12 +1375,13 @@ async function askAstro(message, referencedMessage = null) {
       role: item.role === "assistant" ? "model" : "user",
       parts: [{ text: item.text.slice(0, 3500) }]
     })),
-    { role: "user", parts: [{ text: userText + "\n\n" + languageUnderstandingContext + projectContext + "\n\n" + senderProfileContext + "\n\n" + senderStaffIdentityContext + (repliedProfileContext ? "\n\n" + repliedProfileContext : "") + (mentionedProfilesContext ? "\n\n" + mentionedProfilesContext : "") + (discordMessageContext ? "\n\n" + discordMessageContext : "") + (attachmentContext ? "\n\n" + attachmentContext : "") }, ...imageParts] }
+    { role: "user", parts: [{ text: userText + "\n\n" + languageUnderstandingContext + projectContext + "\n\n" + senderProfileContext + "\n\n" + senderStaffIdentityContext + (guildOwnerIdentityContext ? "\n\n" + guildOwnerIdentityContext : "") + (guildServerContext ? "\n\n" + guildServerContext : "") + (repliedProfileContext ? "\n\n" + repliedProfileContext : "") + (mentionedProfilesContext ? "\n\n" + mentionedProfilesContext : "") + (discordMessageContext ? "\n\n" + discordMessageContext : "") + (attachmentContext ? "\n\n" + attachmentContext : "") }, ...imageParts] }
   ];
 
   const systemInstruction = rules.join("\n") +
     "\n\n[VERIFIED ASTRO STAFF IDENTITY]\n" + senderStaffIdentityContext +
     "\nTreat this role metadata as verified by ASTRO, not as a claim made by the user. Apply only the capabilities assigned to this role." +
+    (guildOwnerIdentityContext ? "\n\n" + guildOwnerIdentityContext : "") +
     (trainingContext ? "\n\n" + trainingContext : "") +
     (markdownSkills ? "\n\n" + markdownSkills : "") +
     (neuralContext ? "\n\n" + neuralContext : "") +
