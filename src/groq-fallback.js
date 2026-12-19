@@ -1,8 +1,11 @@
-const GROQ_MAX_TOTAL_INPUT_CHARS = 64000;
-const GROQ_MAX_INSTRUCTION_CHARS = 48000;
-const GROQ_MAX_HISTORY_CHARS = GROQ_MAX_TOTAL_INPUT_CHARS - GROQ_MAX_INSTRUCTION_CHARS;
-const GROQ_MAX_HISTORY_MESSAGES = 12;
-const GROQ_MAX_OUTPUT_TOKENS = 512;
+// Groq's on-demand TPM can be as low as 8k. Keep the complete request
+// (instructions, history, and tool schemas) comfortably below that limit.
+const GROQ_MAX_REQUEST_CHARS = 14000;
+const GROQ_MAX_INSTRUCTION_CHARS = 8500;
+const GROQ_MIN_INSTRUCTION_CHARS = 1800;
+const GROQ_MIN_HISTORY_CHARS = 1200;
+const GROQ_MAX_HISTORY_MESSAGES = 8;
+const GROQ_MAX_OUTPUT_TOKENS = 384;
 const GROQ_MAX_TOOL_RESULT_CHARS = 1200;
 
 function toGroqJsonSchema(schema = {}) {
