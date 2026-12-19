@@ -59,7 +59,13 @@ export function selectGroqInstructions(instruction, query = "", maxChars = GROQ_
   const positions = markers.map(marker => ({ marker, index: source.indexOf(marker) }))
     .filter(item => item.index >= 0)
     .sort((a, b) => a.index - b.index);
-  if (!positions.length) return source.slice(0, maxChars);
+  if (!positions.length) {
+    if (source.length <= maxChars) return source;
+    const headChars = Math.floor(maxChars * 0.72);
+    const tailChars = Math.max(0, maxChars - headChars - 32);
+    return source.slice(0, headChars) + "\\n[Middle instructions omitted to fit Groq TPM budget]\\n" +
+      source.slice(-tailChars);
+  }
 
   const core = source.slice(0, positions[0].index).trim();
   let remaining = maxChars - core.length;
