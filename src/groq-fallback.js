@@ -154,9 +154,24 @@ export function createGroqFallback({
     const rawContents = request?.contents ?? [];
     const lastUserText = [...rawContents].reverse().find(item => item?.role === "user")
       ?.parts?.map(part => part?.text ?? "").join("\n") ?? "";
-    const systemInstruction = selectGroqInstructions(request?.config?.systemInstruction, lastUserText);
+    const tools = toGroqTools(request?.config?.tools ?? []);
+    const toolChars = tools.length ? JSON.stringify(tools).length : 0;
+    const instructionBudget = Math.min(
+      GROQ_MAX_INSTRUCTION_CHARS,
+      Math.max(GROQ_MIN_INSTRUCTION_CHARS,
+        GROQ_MAX_REQUEST_CHARS - toolChars - GROQ_MIN_HISTORY_CHARS)
+    );
+    const systemInstruction = selectGroqInstructions(
+      request?.config?.systemInstruction,
+      lastUserText,
+      instructionBudget
+    );
     const instructionChars = systemInstruction.length;
-    const input = toGroqInput(rawContents, Math.max(0, GROQ_MAX_TOTAL_INPUT_CHARS - instructionChars));
+    const historyBudget = Math.max(
+      0,
+      GROQ_MAX_REQUEST_CHARS - toolChars - instructionChars
+    );
+    const input = toGroqInput(rawContents, historyBudget);
     if (!input.length) throw new Error("Groq fallback received an empty prompt.");
 
     const body = {
@@ -168,7 +183,6 @@ export function createGroqFallback({
       )
     };
     if (systemInstruction) body.instructions = systemInstruction;
-    const tools = toGroqTools(request?.config?.tools ?? []);
     if (tools.length) {
       body.tools = tools;
       body.tool_choice = "auto";
