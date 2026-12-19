@@ -29,7 +29,7 @@ test("Groq fallback defaults to GPT-OSS 120B and preserves the system instructio
   assert.equal(body.model, "openai/gpt-oss-120b");
   assert.equal(body.instructions, "You are ASTRO.");
   assert.equal(body.input[0].content[0].text, "Hello ASTRO");
-  assert.equal(body.max_output_tokens, 512);
+  assert.equal(body.max_output_tokens, 384);
   assert.equal(result.provider, "Groq");
   assert.equal(result.response.text, "Groq is online.");
 });
@@ -52,7 +52,7 @@ test("Groq fallback bounds oversized history and keeps the newest messages", asy
   const sentChars = body.input.reduce((sum, message) => sum + message.content.reduce((n, part) => n + part.text.length, 0), 0);
 
   assert.ok(body.input.length <= 12);
-  assert.ok(sentChars + body.instructions.length <= 64000);
+  assert.ok(sentChars + body.instructions.length <= 14000);
   assert.equal(body.instructions.length, 5000);
   assert.equal(body.max_output_tokens, 512);
   assert.match(body.input.at(-1).content[0].text, /Message 19/);
@@ -181,7 +181,7 @@ test("Groq preserves owner training, relevant Markdown skills, and full core pol
   assert.match(body.instructions, /Discord tools/);
   assert.ok(body.instructions.length > 2500);
   assert.ok(body.instructions.length + body.input.reduce((sum, item) =>
-    sum + item.content.reduce((n, part) => n + part.text.length, 0), 0) <= 24000);
+    sum + item.content.reduce((n, part) => n + part.text.length, 0), 0) <= 14000);
 });
 
 
@@ -205,5 +205,7 @@ test("Groq keeps ASTRO's custom response and personality rules beyond the old 18
   });
   assert.match(body.instructions, /CUSTOM RESPONSE RULE: When asked about the model/);
   assert.match(body.instructions, /PERSONALITY RULE: Reply in natural Saudi Arabic/);
-  assert.ok(body.instructions.length > 18000);
+  assert.ok(body.instructions.length <= 8500);
+  assert.ok(body.instructions.length + body.input.reduce((sum, item) =>
+    sum + item.content.reduce((n, part) => n + part.text.length, 0), 0) <= 14000);
 });
