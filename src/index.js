@@ -290,36 +290,61 @@ async function notifyOwner(title, description) {
 }
 
 async function generateCloudWithProviders(options) {
-  const { userText, message, ...providerOptions } = options;
-  if (localModel) return localModel({ request:options.request });
-  if (!ai) {
-    if (groqFallback) return groqFallback({ request:options.request });
-    throw new Error("API fallback is enabled, but no Gemini or Groq credentials are configured.");
+  const request = options.request;
+  if (ai) {
+    return generateWithProviderFallback({
+      generateContent: options.generateContent || (params => ai.models.generateContent(params)),
+      primaryModel: options.primaryModel || config.gemini.model,
+      fallbackModels: options.fallbackModels ?? config.gemini.fallbackModels,
+      request,
+      attemptsPerModel: options.attemptsPerModel ?? 3,
+      delayMs: options.delayMs ?? 600,
+      fallbackProvider: async ({ request: failedRequest, error }) => {
+        if (groqFallback) return groqFallback({ request: failedRequest });
+        throw error;
+      }
+    });
   }
-  return generateWithProviderFallback({
-    ...providerOptions,
-    fallbackProvider: async ({ request, error }) => {
-      if (groqFallback) return groqFallback({ request });
-      throw error;
-    }
-  });
+  if (groqFallback) return groqFallback({ request });
+  throw new Error("Cloud AI is enabled, but no valid Gemini or Groq API key is configured. Add gemini.apiKey or groq.apiKey to config.local.js.");
 }
 
 async function generateWithProviders(options) {
-  const local = await hybridCore.generate({ request:options.request, userText:options.userText, message:options.message, history:options.history });
-  if (!local.needsFallback) return local;
+  // The cloud model is the actual conversation engine. The native hybrid core
+  // is only a fallback; it must never replace a capable model's answer with a
+  // canned/local template merely because it considers a prompt familiar.
+  if (apiFallbackEnabled) {
+    try {
+      return await generateCloudWithProviders(options);
+    } catch (error) {
+      reportOwnerError("Cloud AI provider failed", error);
+      if (!localModel) {
+        const local = await hybridCore.generate({
+          request: options.request,
+          userText: options.userText,
+          message: options.message,
+          history: options.history
+        });
+        if (local?.response?.text || !local.needsFallback) return local;
+      }
+    }
+  }
+
   if (localModel) {
     try {
       const generated = await localModel(options);
       return { ...generated, needsFallback: false };
     } catch (error) {
       reportOwnerError("Local GGUF model failed", error);
-      if (!apiFallbackEnabled) return local;
     }
   }
-  if (!apiFallbackEnabled) return local;
-  console.info("[ASTRO AI] Local model unavailable; using manually enabled cloud fallback.");
-  return generateCloudWithProviders(options);
+
+  return hybridCore.generate({
+    request: options.request,
+    userText: options.userText,
+    message: options.message,
+    history: options.history
+  });
 }
 
 const generateAiResponse = createAiRecoveryTracker({
