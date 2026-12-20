@@ -64,7 +64,7 @@ export function selectGroqInstructions(instruction, query = "", maxChars = GROQ_
     const separator = "\n[Middle instructions omitted to fit Groq TPM budget]\n";
     const headChars = Math.floor((maxChars - separator.length) * 0.72);
     const tailChars = Math.max(0, maxChars - headChars - separator.length);
-    return source.slice(0, headChars) + "\\n[Middle instructions omitted to fit Groq TPM budget]\\n" +
+    return source.slice(0, headChars) + separator +
       source.slice(-tailChars);
   }
 
