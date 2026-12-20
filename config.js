@@ -84,6 +84,12 @@ function applyEnvironmentConfig(config, env = process.env) {
 
 const config = applyEnvironmentConfig(mergeConfig(exampleConfig, localConfig));
 
+// Keep the known application ID as the default when an older local config
+// still contains the untouched example placeholder.
+if (!config.discord.clientId || config.discord.clientId === "PUT_DISCORD_APPLICATION_ID_HERE") {
+  config.discord.clientId = "1582784681580044420";
+}
+
 // Gemini 2.5 Flash was retired from the Developer API in December 2026.
 // Migrate older local config files automatically so existing hosts keep working.
 if (["gemini-2.5-flash", "gemini-2.5-flash-lite"].includes(config.gemini.model)) {
