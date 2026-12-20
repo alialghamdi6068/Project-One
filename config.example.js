@@ -5,7 +5,7 @@
 export default {
   discord: {
     token: "PUT_DISCORD_BOT_TOKEN_HERE",
-    clientId: "PUT_DISCORD_APPLICATION_ID_HERE",
+    clientId: "1582784681580044420",
     ownerId: "1293157778030071920"
   },
   gemini: {
@@ -22,13 +22,10 @@ export default {
     model: "openai/gpt-oss-120b"
   },
   apiFallback: {
-    // External model providers are disabled by default; Astro LLM is primary.
     enabled: false
   },
   localModel: {
     enabled: true,
-    // Astro model server. Train a checkpoint before enabling inference.
-    // For cloud hosting, replace the URL with your private HTTPS endpoint.
     baseUrl: "http://127.0.0.1:8090/v1",
     model: "astro-llm",
     apiKey: "",
