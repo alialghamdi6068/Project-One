@@ -112,5 +112,8 @@ test("version 6 migration removes synthetic classifier memories and preserves ow
   assert.equal(stats.curriculumExamples, 0);
   assert.equal(stats.memories, 1);
   assert.equal(stats.learnedExamples, 1);
-  assert.equal(legacy.memories[0].id, "owner-01");
+  const preserved = recallNeuralMemories(legacy, "my preference", 5, "owner");
+  assert.equal(preserved.length, 1);
+  assert.match(preserved[0].text, /keep replies short/);
+  assert.equal(recallNeuralMemories(legacy, "synthetic question", 5, "curriculum").length, 0);
 });
