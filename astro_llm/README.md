@@ -2,6 +2,12 @@
 
 Astro is an independently implemented decoder-only language model. It does not download or wrap Gemini, Groq, or another model checkpoint. The initial architecture is a byte-level multilingual Transformer with RoPE, grouped-query attention, RMSNorm, SwiGLU, tied token embeddings, a pretraining loop, and an OpenAI-compatible inference API.
 
+## Architecture research
+
+- [karpathy/nanoGPT](https://github.com/karpathy/nanoGPT): studied its compact decoder-only Transformer layout and transparent training loop. Astro uses its own model implementation and configuration.
+- [Lightning-AI/lit-llama](https://github.com/Lightning-AI/lit-llama): studied the LLaMA-style use of rotary positions, RMS normalization, and efficient attention patterns. Astro implements its own RoPE and grouped-query attention modules.
+- [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp): studied its focus on memory-efficient inference across local and cloud hardware. Quantized inference and a KV cache are future Astro engineering tasks, not claimed features in this release.
+- These projects are research references; Astro does not bundle their model weights or copy their source files.
 ## Important status
 
 The repository contains model architecture and training/inference code, not pretrained weights or a magical billion-example corpus. A fresh checkpoint does not exist until you provide a lawful, high-quality dataset and run training on suitable compute. The API deliberately returns HTTP 503 while no trained checkpoint is present; it never pretends random weights are a trained assistant.
