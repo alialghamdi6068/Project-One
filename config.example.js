@@ -27,12 +27,14 @@ export default {
   },
   localModel: {
     enabled: false,
-    baseUrl: "http://127.0.0.1:8080/v1",
-    model: "astro-local",
+    // OpenAI-compatible local inference: Ollama (11434/v1), llama.cpp (8080/v1), or vLLM.
+    // Keep disabled until the selected model server is installed and reachable.
+    baseUrl: "http://127.0.0.1:11434/v1",
+    model: "qwen3:8b",
     apiKey: "",
     timeoutMs: 45000,
-    maxTokens: 1024,
-    maxPromptChars: 30000,
+    maxTokens: 2048,
+    maxPromptChars: 60000,
     temperature: 0.65
   },
   github: {
