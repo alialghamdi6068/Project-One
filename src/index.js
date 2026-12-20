@@ -1030,6 +1030,22 @@ async function handleConversationalModeration(message, aiAction = null) {
         });
         return "تم إرسال الرسالة" + (role ? " مع منشن رتبة " + role.name : "") + " في " + action.resolvedChannel.toString() + ".";
       }
+      case "monitorMessages": {
+        const instruction = String(action.monitorInstruction || "Detect clear insults, profanity, and targeted harassment.").trim().slice(0, 500);
+        guildSettings[message.guildId] = {
+          ...(guildSettings[message.guildId] ?? {}),
+          messageMonitoring: {
+            enabled: Boolean(action.enabled),
+            instruction,
+            notifyUserId: message.author.id,
+            updatedAt: Date.now()
+          }
+        };
+        saveJson(dataFiles.guilds, guildSettings);
+        return action.enabled
+          ? "فعّلت مراقبة الرسائل. براجع الرسائل الجديدة وأرسل لك تنبيه خاص إذا اكتشفت مخالفة واضحة."
+          : "وقفت مراقبة الرسائل.";
+      }
       case "channelCreate": {
         const typeMap = {
           text: ChannelType.GuildText, announcement: ChannelType.GuildAnnouncement,
@@ -1381,13 +1397,14 @@ async function askAstro(message, referencedMessage = null) {
       parameters: {
         type: "OBJECT",
         properties: {
-          action: { type: "STRING", enum: ["sendMessage","ban","unban","kick","timeout","timeoutRemove","purge","messageDelete","channelCreate","channelDelete","channelRename","channelLock","channelUnlock","slowmode","roleCreate","roleDelete","roleAdd","roleRemove","nickname","guildEdit","channelTopic","channelParent","channelNSFW","roleEdit","rolePermissions","channelPermission","threadCreate","threadArchive","threadLock","createInvite","voiceMute","voiceDeafen","voiceMove","voiceDisconnect"] },
+          action: { type: "STRING", enum: ["sendMessage","monitorMessages","ban","unban","kick","timeout","timeoutRemove","purge","messageDelete","channelCreate","channelDelete","channelRename","channelLock","channelUnlock","slowmode","roleCreate","roleDelete","roleAdd","roleRemove","nickname","guildEdit","channelTopic","channelParent","channelNSFW","roleEdit","rolePermissions","channelPermission","threadCreate","threadArchive","threadLock","createInvite","voiceMute","voiceDeafen","voiceMove","voiceDisconnect"] },
           targetId: { type: "STRING", description: "Discord user ID from a real mention or verified context; required for member actions." },
           roleId: { type: "STRING", description: "Discord role ID from a real role mention or a role found in the live server inventory. For sendMessage, this role is mentioned in the outgoing message." },
           channelId: { type: "STRING", description: "Discord channel ID from a real channel mention or verified context. Omit only when the current channel is clearly the target." },
           messageId: { type: "STRING", description: "ID of the exact message being replied to, when deleting a replied-to message." },
           name: { type: "STRING", description: "Name required by actions that create or rename a role, channel, or nickname. Infer it from the current and recent conversation; do not ask again if already provided." },
           content: { type: "STRING", description: "For sendMessage: the exact message body to post in the selected channel. Preserve the user's wording and intent." },
+          monitorInstruction: { type: "STRING", description: "For monitorMessages: describe what ASTRO should watch for, such as profanity, insults, targeted harassment, or threats." },
           channelType: { type: "STRING", enum: ["text","announcement","voice","stage","forum","category"] },
           topic: { type: "STRING", description: "Channel topic, up to 1024 characters." },
           description: { type: "STRING", description: "Server description." },
