@@ -18,6 +18,7 @@ import { loadPlugins } from "./plugin-registry.js";
 import { commandsJson } from "./commands.js";
 import { parseOwnerFileRequest } from "./owner-tools.js";
 import { listProjectFiles, readProjectFile } from "./file-manager.js";
+import { buildDiscordFileAttachment } from "./discord-files.js";
 import { addTraining, removeTraining, buildTrainingContext } from "./training.js";
 import { getProgrammingMentorContext } from "./programming-mentor.js";
 import { normalizeMaintenance, canUseDuringMaintenance } from "./maintenance.js";
@@ -97,7 +98,7 @@ languageModelState = trainLocalLanguageModel(languageModelState, NEURAL_CURRICUL
 saveJson(dataFiles.languageModel, languageModelState);
 console.info("[ASTRO LANGUAGE] Local statistical language model loaded: " + JSON.stringify(getLocalLanguageModelStats(languageModelState)) + ".");
 const neuralExamplesBeforeTraining = getNeuralStats(neuralState).curriculumExamples;
-neuralState = trainNeuralCurriculum(neuralState);
+neuralState = trainNeuralCurriculum(neuralState, { onBatch: trained => saveJson(dataFiles.neural, trained) });
 if (getNeuralStats(neuralState).curriculumExamples !== neuralExamplesBeforeTraining) {
   saveJson(dataFiles.neural, neuralState);
   console.info("[ASTRO NEURAL] Loaded " + getNeuralStats(neuralState).curriculumExamples + " curriculum examples (curated and synthetic).");
@@ -1474,6 +1475,17 @@ async function askAstro(message, referencedMessage = null) {
         },
         required: ["path", "content"]
       }
+    }, {
+      name: "create_discord_file",
+      description: "Create a UTF-8 file from the owner's request and attach it directly to this Discord conversation. This does not write to disk or change GitHub. Use only when the verified Bot Owner explicitly requests a generated file. Never include secrets or credentials.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          filename: { type: "STRING", description: "Filename including a supported extension, without a directory path." },
+          content: { type: "STRING", description: "Complete UTF-8 file contents." }
+        },
+        required: ["filename", "content"]
+      }
     }]
   }] : [];
   const availableTools = [
@@ -1531,6 +1543,18 @@ async function askAstro(message, referencedMessage = null) {
             authorizedUserId: message.author.id
           }))
         };
+      } catch (error) {
+        toolResult = { ok: false, error: String(error.message || error).slice(0, 500) };
+      }
+    } else if (call.name === "create_discord_file" && owner(message.author.id)) {
+      try {
+        const attachment = buildDiscordFileAttachment({ filename: call.args?.filename, content: call.args?.content });
+        const sent = await message.reply({
+          content: "📎 ASTRO attached the generated file: **" + attachment.name + "**",
+          files: [attachment],
+          allowedMentions: { parse: [] }
+        });
+        toolResult = { ok: true, result: { filename: attachment.name, messageUrl: sent.url } };
       } catch (error) {
         toolResult = { ok: false, error: String(error.message || error).slice(0, 500) };
       }

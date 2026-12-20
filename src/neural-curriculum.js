@@ -1,6 +1,7 @@
 import { learnNeuralMemory } from "./neural-network.js";
 import { EXPANDED_NEURAL_CURRICULUM } from "./neural-curriculum-expanded.js";
 import { SYNTHETIC_NEURAL_CURRICULUM } from "./neural-curriculum-synthetic.js";
+import { iterateTrainingBatches } from "./training-pipeline.js";
 
 // Curated supervised examples for retrieval and lightweight local feature learning.
 // These examples guide ASTRO; they do not fine-tune Gemini or Grok.
@@ -46,13 +47,11 @@ export const NEURAL_CURRICULUM = [
   ...SYNTHETIC_NEURAL_CURRICULUM
 ];
 
-export function trainNeuralCurriculum(state) {
+export function trainNeuralCurriculum(state, { onBatch = null, batchSize = 128 } = {}) {
   let trained = state;
-  const knownIds = new Set((trained.memories ?? []).map(memory => memory.id).filter(Boolean));
-  for (const example of NEURAL_CURRICULUM) {
-    if (example.id && knownIds.has(example.id)) continue;
-    trained = learnNeuralMemory(trained, { ...example, source: "curriculum" });
-    if (example.id) knownIds.add(example.id);
+  for (const batch of iterateTrainingBatches([NEURAL_CURRICULUM], { batchSize })) {
+    for (const example of batch) trained = learnNeuralMemory(trained, { ...example, source: "curriculum" });
+    if (typeof onBatch === "function") onBatch(trained, batch.length);
   }
   return trained;
 }

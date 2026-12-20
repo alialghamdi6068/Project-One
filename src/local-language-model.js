@@ -1,4 +1,4 @@
-const VERSION=1, MAX_VOCAB=8192, MAX_EXAMPLES=1500, MAX_TABLE_ENTRIES=180000, MAX_CONTEXT=4;
+const VERSION=1, MAX_VOCAB=8192, MAX_EXAMPLES=10000, MAX_TABLE_ENTRIES=180000, MAX_CONTEXT=4;
 const ANSWER="<astro-answer>", BOS="<astro-bos>", EOS="<astro-eos>", TOKEN_PATTERN=/[\p{L}\p{N}_+#.-]+|[^\s]/gu;
 function clean(v,n=12000){return String(v??"").replace(/\r/g,"").trim().slice(0,n)}
 function tokenize(v){return clean(v).match(TOKEN_PATTERN)??[]}
