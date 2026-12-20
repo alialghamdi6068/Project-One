@@ -3,7 +3,7 @@ import path from "node:path";
 import { parse } from "@babel/parser";
 
 const OWNER_ID = "1293157778030071920";
-const SKIP = new Set(["node_modules", ".git", "data", "backups", "coverage", "dist", "build"]);
+const SKIP = new Set(["node_modules", ".git", ".venv", ".tmp", ".pip-cache", "checkpoints", "data", "backups", "coverage", "dist", "build"]);
 const REQUIRED = ["package.json", "config.js", "src/index.js", "src/commands.js"];
 const issues = [];
 
@@ -161,6 +161,11 @@ const lines = [
 if (issues.length > 28) lines.push("Additional issues omitted: " + (issues.length - 28));
 const report = lines.join("\n");
 console.info("[ASTRO PREFLIGHT] " + errors.length + " error(s), " + warnings.length + " warning(s).");
+if (issues.length) {
+  for (const issue of issues) {
+    console.error("[ASTRO PREFLIGHT] [" + issue.severity.toUpperCase() + "] " + issue.file + (issue.line ? ":" + issue.line : "") + " — " + issue.message);
+  }
+}
 
 let token = process.env.ASTRO_DISCORD_TOKEN || process.env.DISCORD_TOKEN || "";
 try {
