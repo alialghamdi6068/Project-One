@@ -1,10 +1,10 @@
 import config from "../config.js";
 
-const VERSION = 4;
+const VERSION = 5;
 const DEFAULT_INPUTS = 4096;
 const DEFAULT_CELLS = 96;
 const DEFAULT_MAX_CELLS = 256;
-const DEFAULT_MAX_MEMORIES = 2000;
+const DEFAULT_MAX_MEMORIES = 12000;
 const DEFAULT_GROWTH_EVERY = 100;
 const DEFAULT_GROWTH_BATCH = 8;
 const DEFAULT_LEARNING_RATE = 0.015;
@@ -21,7 +21,7 @@ function normalizeOptions(options = {}) {
     inputs: clampInteger(options.inputs, DEFAULT_INPUTS, 256, 8192),
     cells: clampInteger(options.cells, DEFAULT_CELLS, 8, maxCells),
     maxCells,
-    maxMemories: clampInteger(options.maxMemories, DEFAULT_MAX_MEMORIES, 100, 10000),
+    maxMemories: clampInteger(options.maxMemories, DEFAULT_MAX_MEMORIES, 100, 20000),
     growthEvery: clampInteger(options.growthEvery, DEFAULT_GROWTH_EVERY, 1, 10000),
     growthBatch: clampInteger(options.growthBatch, DEFAULT_GROWTH_BATCH, 1, 32),
     learningRate: Math.max(0.001, Math.min(0.05, Number(options.learningRate) || DEFAULT_LEARNING_RATE))
