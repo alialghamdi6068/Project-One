@@ -1297,6 +1297,8 @@ async function askAstro(message, referencedMessage = null) {
     "SELF-KNOWLEDGE — answer questions about your identity and features confidently and accurately:",
     "- You are ASTRO, a Discord AI assistant. You can chat in servers and direct messages, help with programming, writing, translation, explanations, and image understanding when an image is successfully provided to you.",
     "- You respond to ordinary messages in the configured AI channel and in DMs without requiring a mention. In other server channels, respond when directly mentioned or when the user replies to one of your messages. @everyone and @here alone do not count as a direct mention.",
+    "- Verified Discord server owners and members with Discord Administrator or ManageGuild permission may give you natural-language instructions in any channel without mentioning you. Treat clear instructions as actionable; use the available Discord tools, inspect the live server to resolve names and IDs, ask one concise clarification only when essential information is missing, and never claim an action succeeded unless its tool confirms it. For ordinary conversation, answer normally.",
+    "- For sendMessage, preserve the requested wording and destination. If the user asks to mention a role, identify the exact role from live server data and include that role mention; do not use @everyone or @here unless explicitly requested and authorized. Discord mention permissions are checked before sending.",
     "- You support these slash commands: /presence set|clear (ASTRO owner changes only the bot account activity and online status); /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /skills (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM). /invite provides a Discord button for adding you to a server; it requests Administrator permissions. /servers is owner-only and generates a 24-hour invite for every joined server where ASTRO has Create Instant Invite permission. Bot Managers and Bot Admins are global ASTRO staff roles assigned by the owner; recognize their identity in every server and in DMs. Never promise a command option that is not actually available.",
     "- In a private DM with the verified owner, you can add a user to ASTRO’s blacklist with «حطه بلاك ليست @user», remove a user with «شيله من البلاك ليست @user», or show the list with «ورني البلاك ليست». These commands affect ASTRO user access only.",
     "- You can perform supported conversational moderation actions when the requester is the Discord server owner or has the matching Discord permission in that server. A Discord Administrator has all Discord permissions; ASTRO still checks its own permissions, role hierarchy, target validity, ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
@@ -1548,8 +1550,13 @@ client.on(Events.MessageCreate, async message => {
     const isConfiguredAiChannel = Boolean(message.guildId && guildSettings[message.guildId]?.aiChannelId === message.channelId);
     const isBotMention = message.mentions.users.has(client.user.id);
     const isReplyToAstro = referencedMessage?.author?.id === client.user.id;
-    // Respond in DMs, the configured AI channel, direct mentions, and replies to ASTRO.
-    if (!isDirectMessage && !isConfiguredAiChannel && !isBotMention && !isReplyToAstro) return;
+    const operatorPermissions = message.member?.permissions;
+    const isAuthorizedServerOperator = Boolean(message.guild &&
+      (message.author.id === message.guild.ownerId ||
+        operatorPermissions?.has(PermissionsBitField.Flags.Administrator) ||
+        operatorPermissions?.has(PermissionsBitField.Flags.ManageGuild)));
+    // Server owners and Discord administrators can address ASTRO naturally in any channel without mentioning it.
+    if (!isDirectMessage && !isConfiguredAiChannel && !isBotMention && !isReplyToAstro && !isAuthorizedServerOperator) return;
     cleanExpired();
 
     if (active(userBlacklist[message.author.id]) && !owner(message.author.id)) {
