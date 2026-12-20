@@ -6,6 +6,7 @@ import { createAiRecoveryTracker, generateWithProviderFallback, isTemporaryAiErr
 import { createGroqFallback } from "./groq-fallback.js";
 import { createLocalModel } from "./local-model.js";
 import { createHybridCore } from "./hybrid-core.js";
+import { createLocalLanguageModel, trainLocalLanguageModel, generateLocalLanguageResponse, getLocalLanguageModelStats } from "./local-language-model.js";
 import { auditProject, buildAuditContext, formatAuditReport } from "./project-audit.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -76,7 +77,8 @@ const dataFiles = {
   training: path.join(dataDir, "training.json"),
   maintenance: path.join(dataDir, "maintenance.json"),
   presence: path.join(dataDir, "bot-presence.json"),
-  neural: path.join(dataDir, "neural-network.json")
+  neural: path.join(dataDir, "neural-network.json"),
+  languageModel: path.join(dataDir, "local-language-model.json")
 };
 
 
@@ -90,6 +92,10 @@ let trainingEntries = readJson(dataFiles.training, {});
 let maintenanceState = normalizeMaintenance(readJson(dataFiles.maintenance, {}));
 let botPresence = normalizeBotPresence(readJson(dataFiles.presence, config.presence), config.presence);
 let neuralState = readJson(dataFiles.neural, createNeuralState());
+let languageModelState = readJson(dataFiles.languageModel, createLocalLanguageModel());
+languageModelState = trainLocalLanguageModel(languageModelState);
+saveJson(dataFiles.languageModel, languageModelState);
+console.info("[ASTRO LANGUAGE] Local statistical language model loaded: " + JSON.stringify(getLocalLanguageModelStats(languageModelState)) + ".");
 const neuralExamplesBeforeTraining = getNeuralStats(neuralState).curriculumExamples;
 neuralState = trainNeuralCurriculum(neuralState);
 if (getNeuralStats(neuralState).curriculumExamples !== neuralExamplesBeforeTraining) {
@@ -110,7 +116,8 @@ const localModel = apiFallbackEnabled && config.localModel?.enabled === true ? c
 const hybridCore = createHybridCore({
   getStats: () => getNeuralStats(neuralState),
   recall: (query, limit, source) => recallNeuralMemories(neuralState, query, limit, source),
-  parseAction: parseServerAction
+  parseAction: parseServerAction,
+  generateLocally: query => generateLocalLanguageResponse(languageModelState, query)
 });
 console.info("[ASTRO AI] Native hybrid core: enabled.");
 console.info("[ASTRO AI] External API fallback: " + (apiFallbackEnabled ? "manually enabled" : "disabled (default)") + ".");

@@ -1,34 +1,18 @@
-# ASTRO Native Hybrid Core
+# ASTRO native hybrid engine
 
-ASTRO's default response path is the in-repository hybrid core. It does not load a hosted model, call Gemini/Groq, or load the optional local-model endpoint unless the owner explicitly enables the fallback in repository configuration.
+ASTRO's default response path is local-first. External providers are only constructed when `apiFallback.enabled` is explicitly set to `true`.
 
-## Local architecture
+## Local components
+- **Associative memory:** sparse feature vectors retrieve owner-only examples and shared curriculum examples. Arbitrary member messages are not accepted as training labels.
+- **Local language model:** a compact, word-tokenized, variable-order n-gram model trained from the curated curriculum. It stores token counts and predicts the next token from up to four preceding tokens. This is a real trainable statistical language model, but it is not a transformer or general-purpose LLM.
+- **Task planner:** recognizes common build, debugging, refactoring and review requests and returns explicit execution stages and constraints.
+- **Discord tools:** supported server actions continue through the existing permission-checked action handlers.
 
-- **Neural feature layer:** sparse token hashing, trainable local weights, and associative retrieval.
-- **Memory:** persisted owner examples and the 10,000-example synthetic curriculum.
-- **Planning and routing:** deterministic intent handling and guarded Discord action parsing.
-- **Tools:** existing Discord inspection and moderation handlers execute actions only after their normal permission checks.
-- **Skills and training:** existing local training entries and Markdown skills remain part of the assistant's local context.
-- **Learning:** owner-provided examples are retained locally. Generic "not enough local knowledge" responses are never stored as training labels.
+## Persistence
+The language-model checkpoint is stored at `data/local-language-model.json`. It is trained idempotently by curriculum example ID at startup. Existing checkpoints are loaded and extended, not reset. Runtime data must not be committed.
 
-This is a custom symbolic/retrieval hybrid core, not a pretrained transformer or a general-purpose LLM. It can answer supported intents and retrieve relevant local examples. Open-ended generation remains limited until a real language-generation model is trained; ASTRO must not pretend otherwise.
+## Limits
+The model is intentionally small for CPU-only hosting. It can reproduce local language patterns when a prompt shares contexts with training examples. It may return no answer when context confidence is insufficient. It does not understand arbitrary facts, reason like a large transformer, or learn from every member message. The neural feature layer and n-gram language model are distinct components.
 
-## CPU-only capacity profile
-
-The default profile is 1,024 active cells, 4,096 sparse input features per cell, and a hard ceiling of 10,000 cells. The theoretical ceiling is 40,960,000 weights. At eight bytes per JavaScript numeric weight, the raw weight payload at the ceiling is approximately 312.5 MiB, excluding array/object/runtime overhead and memories.
-
-Growth is incremental (8 cells per 100 newly learned examples). The 10,000 figure is a configured upper bound, not a measured throughput guarantee. Two CPU cores constrain training and inference speed; no GPU is required. Existing persisted cells and learned examples are preserved during the version migration.
-
-## Optional API fallback — disabled by default
-
-No provider is initialized while `apiFallback.enabled` is false. Monitoring classification and web search are also not sent to an external model in this mode.
-
-To explicitly opt in, edit the existing `config.local.js` in the repository and add:
-
-```js
-apiFallback: {
-  enabled: true
-}
-```
-
-Set it back to `false` to disable Gemini/Groq fallback. The optional llama.cpp-compatible endpoint is also gated behind this opt-in and its own `localModel.enabled` setting.
+## API fallback
+Gemini, Groq and the optional local OpenAI-compatible endpoint remain opt-in. The default configuration keeps `apiFallback.enabled` false. The native model does not make network calls.
