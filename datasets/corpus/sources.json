@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "policy": "Only ingest datasets whose license and terms permit model training. Record exact dataset revision and license before use.",
+  "sources": [
+    {
+      "source": "ClusterlabAi/InstAr-500k (Hugging Face)",
+      "revision": "record the exact revision downloaded by the operator",
+      "license": "Apache-2.0",
+      "content": "Arabic instruction and response data",
+      "local_path": "datasets/sft/instar.jsonl"
+    }
+  ],
+  "notes": [
+    "This manifest records the known InstAr source only; it does not claim that the 10GB target has been collected.",
+    "Add each additional source with its exact URL, revision, and verified license before passing it to build_corpus.py.",
+    "Do not ingest scraped books, private conversations, credentials, or data without training permission."
+  ]
+}
