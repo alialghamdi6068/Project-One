@@ -48,7 +48,7 @@ The local adapter supports text chat and OpenAI-compatible function/tool calls, 
 
 ## Training curriculum
 
-On startup, ASTRO imports 10,000 deterministic synthetic Arabic examples across language, reasoning, programming, debugging, Discord, security, Git, data, writing, and operations. A separate 10,000-example English augmentation set is included in the source but is not loaded into the current 10,000-example training run.
+On startup, ASTRO imports 10,000 deterministic synthetic Arabic examples across language, reasoning, programming, debugging, Discord, security, Git, data, writing, and operations. The earlier curated curriculum also retains English examples; the new synthetic expansion is focused on Saudi/Arabic phrasing and technical topics.
 
 These examples enrich ASTRO's local associative memory and lightweight feature weights. They do not fine-tune the GGUF model's transformer weights. To fine-tune those weights, prepare a proper instruction dataset and run a supported LoRA/QLoRA training workflow on suitable hardware; the current CPU-only host should be used for inference, not a large fine-tuning job.
 
