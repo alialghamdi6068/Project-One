@@ -63,3 +63,26 @@ The checkpoint format remains compatible with `astro_llm.server`. The API return
 ## Limits
 
 Astro is a small research prototype, not a billion-parameter model. A few thousand steps on a tiny corpus will not create a powerful assistant. Training from scratch on a 12 GB CPU host is suitable only for small experiments and will be slow; it cannot realistically produce ChatGPT-scale quality. The current training script implements next-token pretraining only; it does not yet implement a separate SFT or preference-optimization stage.
+
+
+## 7. Download a small Arabic instruction dataset
+
+The repository includes a bounded downloader for **ClusterlabAi/InstAr-500k** (Apache-2.0). Its dataset card describes roughly 481k Arabic instruction/response rows. Start with only 10,000 rows on this 20 GB host:
+
+```bash
+.venv/bin/python -m astro_llm.download_instar --rows 10000 --output ./datasets/sft/instar.jsonl
+```
+
+Dataset page: https://huggingface.co/datasets/ClusterlabAi/InstAr-500k
+
+Check the dataset card and retain attribution before use. The download is data preparation, not model training.
+
+## 8. Supervised fine-tuning (SFT)
+
+SFT is a second stage and requires an already-trained Astro checkpoint with the matching small architecture (d_model=128, layers=4, heads=4, kv_heads=2). It cannot turn random weights into a capable assistant by itself.
+
+```bash
+.venv/bin/python -m astro_llm.sft --data ./datasets/sft/instar.jsonl --base-checkpoint ./checkpoints/astro-small.pt --output ./checkpoints/astro-sft.pt --steps 500 --batch-size 1 --seq-len 256 --threads 2 --save-every 50
+```
+
+Resume SFT by adding `--resume` with the same arguments. The trainer checks CPU and RAM pressure and pauses briefly when configured thresholds are exceeded. Run it only during low traffic; resource checks do not guarantee the Discord bot will remain responsive. The SFT checkpoint is a separate artifact and must be selected explicitly for inference after evaluation.
