@@ -1,12 +1,12 @@
 // Groq's on-demand TPM can be as low as 8k. Keep the complete request
 // (instructions, history, and tool schemas) comfortably below that limit.
-const GROQ_MAX_REQUEST_CHARS = 24000;
-const GROQ_MAX_INSTRUCTION_CHARS = 9500;
+const GROQ_MAX_REQUEST_CHARS = 14000;
+const GROQ_MAX_INSTRUCTION_CHARS = 8500;
 const GROQ_MIN_INSTRUCTION_CHARS = 1800;
 const GROQ_MIN_HISTORY_CHARS = 1200;
 const GROQ_MAX_HISTORY_MESSAGES = 8;
 const GROQ_MAX_OUTPUT_TOKENS = 384;
-const GROQ_MAX_TOOL_RESULT_CHARS = 9000;
+const GROQ_MAX_TOOL_RESULT_CHARS = 1200;
 
 function toGroqJsonSchema(schema = {}) {
   const typeMap = { OBJECT: "object", STRING: "string", INTEGER: "integer", NUMBER: "number", BOOLEAN: "boolean", ARRAY: "array" };
@@ -106,7 +106,7 @@ function toGroqInput(contents = [], maxChars = GROQ_MAX_HISTORY_CHARS) {
       if (typeof part?.text === "string" && part.text) {
         parts.push(part.text);
       } else if (part?.inlineData?.data) {
-        parts.push("[An image was attached. Image understanding is unavailable in this Groq fallback; use Gemini for image analysis.]");
+        parts.push("[An image was attached, but image forwarding is disabled in this Groq fallback; use Gemini for image analysis.]");
       } else if (part?.functionCall) {
         const name = String(part.functionCall.name ?? "tool");
         let args;
