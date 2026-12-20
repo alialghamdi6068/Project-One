@@ -1483,7 +1483,8 @@ async function askAstro(message, referencedMessage = null) {
     }
   };
   let generated = await generateAiResponse({
-    userText, message,\n    generateContent: params => ai.models.generateContent(params),
+    userText, message,
+    generateContent: params => ai.models.generateContent(params),
     primaryModel: config.gemini.model,
     fallbackModels: config.gemini.fallbackModels,
     request: geminiRequest,
