@@ -32,6 +32,7 @@ function applyEnvironmentConfig(config, env = process.env) {
     ASTRO_LOCAL_MODEL_URL: ["localModel", "baseUrl"],
     ASTRO_LOCAL_MODEL_NAME: ["localModel", "model"],
     ASTRO_LOCAL_MODEL_API_KEY: ["localModel", "apiKey"],
+    ASTRO_LOCAL_MODEL_TEMPERATURE: ["localModel", "temperature"],
     ASTRO_GEMINI_MODEL: ["gemini", "model"],
     ASTRO_PRESENCE_STATUS: ["presence", "status"],
     ASTRO_PRESENCE_TYPE: ["presence", "type"],
