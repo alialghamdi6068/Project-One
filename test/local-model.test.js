@@ -33,6 +33,7 @@ test("local model converts Gemini prompts and tool calls to OpenAI-compatible re
   }});
   assert.equal(captured.url,"http://127.0.0.1:8080/v1/chat/completions");
   assert.equal(captured.body.messages[0].role,"system");
+  assert.ok(captured.body.messages[0].content.includes("text-only"));
   assert.equal(captured.body.tools[0].function.name,"manage_discord_server");
   assert.equal(result.response.text,"تم");
   assert.deepEqual(result.response.functionCalls,[{ name:"manage_discord_server", args:{ action:"sendMessage" } }]);
