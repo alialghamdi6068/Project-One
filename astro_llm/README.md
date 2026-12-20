@@ -25,6 +25,31 @@ Python 3.11+ recommended.
 
 For GPU training, install the PyTorch build matching the machine's CUDA version from pytorch.org/get-started/locally before installing the remaining requirements.
 
+## Install Astro beside the Discord bot (CPU server)
+
+The Node start command now launches the Astro API and Discord bot together. It does not install Python packages automatically and it does not create trained weights.
+
+On a Linux server with Python 3.11+:
+
+    cd Project-One
+    python3 -m venv .venv
+    . .venv/bin/activate
+    python -m pip install --upgrade pip
+    python -m pip install -r requirements-astro-llm.txt
+    npm install
+
+If your host runs the bot with a panel, set the startup command to:
+
+    npm start
+
+The launcher uses Python 3 on Linux and starts the model API on 127.0.0.1:8090 before the Discord bot. Set ASTRO_PYTHON if your virtual environment's Python executable is elsewhere, for example:
+
+    ASTRO_PYTHON=/home/container/Project-One/.venv/bin/python
+
+For a 12 GB RAM CPU-only host, begin with the small CPU preset rather than increasing model size. The default training preset is batch size 2, sequence length 256, width 128, 4 layers, and 4 attention heads. Set OMP_NUM_THREADS and MKL_NUM_THREADS to tune CPU use. Do not run training while hosting the bot if CPU capacity is limited.
+
+This small configuration is only a pipeline smoke-sized research model, not a capable general assistant. CPU-only training from random initialization will be very slow and will not produce high-quality reasoning without a large, clean, licensed corpus and substantial compute. The server cannot be remotely installed on your hosting account by a GitHub commit; the commands above install its dependencies on that machine.
+
 ## Prepare data
 
 Use text you own or are licensed to use. Supported inputs:
