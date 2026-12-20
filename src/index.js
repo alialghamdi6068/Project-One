@@ -5,6 +5,7 @@ import {
 import { GoogleGenAI } from "@google/genai";
 import { createAiRecoveryTracker, generateWithProviderFallback, isTemporaryAiError, isQuotaExhaustedAiError } from "./ai-resilience.js";
 import { createGroqFallback } from "./groq-fallback.js";
+import { createLocalModel } from "./local-model.js";
 import { auditProject, buildAuditContext, formatAuditReport } from "./project-audit.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -102,7 +103,9 @@ const groqFallback = createGroqFallback({
   apiKey: config.groq?.apiKey,
   model: config.groq?.model || "llama-3.3-70b-versatile"
 });
-console.info("[ASTRO AI] Groq fallback: " + (groqFallback ? "enabled" : "DISABLED — ASTRO_GROQ_API_KEY is missing or invalid."));
+const localModel = createLocalModel(config.localModel ?? {});
+console.info("[ASTRO AI] Groq fallback: " + (groqFallback ? "enabled" : "disabled") + ".");
+console.info("[ASTRO AI] Local model: " + (localModel ? "enabled at " + (config.localModel?.baseUrl || "http://127.0.0.1:8080/v1") : "disabled") + ".");
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -267,26 +270,50 @@ async function notifyOwner(title, description) {
 }
 
 async function generateWithProviders(options) {
+  const request = options.request;
+  if (config.localModel?.enabled === true) {
+    if (!localModel) throw new Error("ASTRO local model is enabled but could not be initialized.");
+    return localModel({ request });
+  }
   if (!ai) {
-    if (!groqFallback) {
-      throw new Error("No AI provider is configured. Add Gemini or GROQ_API_KEY to the host environment.");
+    if (groqFallback) {
+      console.warn("[ASTRO AI] Gemini is not configured; using Groq.");
+      try { return await groqFallback({ request }); }
+      catch (error) {
+        if (localModel) {
+          console.warn("[ASTRO AI] Groq unavailable; switching to the local model.");
+          return localModel({ request });
+        }
+        throw error;
+      }
     }
-    console.warn("[ASTRO AI] Gemini is not configured; using Groq as the only available provider.");
-    return groqFallback({ request: options.request });
+    if (localModel) {
+      console.warn("[ASTRO AI] No cloud provider configured; using the local model.");
+      return localModel({ request });
+    }
+    throw new Error("No AI provider is configured. Configure ASTRO_LOCAL_MODEL_ENABLED=true, Gemini, or Groq.");
   }
 
-  const result = await generateWithProviderFallback({
+  return generateWithProviderFallback({
     ...options,
-    fallbackProvider: groqFallback
-      ? async ({ request, error }) => {
-          console.warn("[ASTRO AI] Gemini models unavailable (" +
-            (isQuotaExhaustedAiError(error) ? "quota exhausted" : "temporary error") +
-            "); switching to Groq.");
-          return groqFallback({ request });
+    fallbackProvider: async ({ request: fallbackRequest, error }) => {
+      if (groqFallback) {
+        try {
+          console.warn("[ASTRO AI] Gemini unavailable; trying Groq.");
+          return await groqFallback({ request: fallbackRequest });
+        } catch (groqError) {
+          if (!localModel) throw groqError;
+          console.warn("[ASTRO AI] Groq unavailable; switching to the local model.");
+          return localModel({ request: fallbackRequest });
         }
-      : undefined
+      }
+      if (localModel) {
+        console.warn("[ASTRO AI] Gemini unavailable; switching to the local model.");
+        return localModel({ request: fallbackRequest });
+      }
+      throw error;
+    }
   });
-  return result.provider ? result : { ...result, provider: "Gemini" };
 }
 
 const generateAiResponse = createAiRecoveryTracker({
@@ -1470,7 +1497,7 @@ async function askAstro(message, referencedMessage = null) {
       ...(availableTools.length ? { tools: availableTools } : {})
     }
   };
-  if (!ai && !groqFallback) throw new Error("No AI provider is configured. Add ASTRO_GEMINI_API_KEY or ASTRO_GROQ_API_KEY to the host environment variables.");
+  if (!ai && !groqFallback && !localModel) throw new Error("No AI provider is configured. Set up the local model or configure Gemini/Groq.");
   let generated = await generateAiResponse({    generateContent: params => ai.models.generateContent(params),
     primaryModel: config.gemini.model,
     fallbackModels: config.gemini.fallbackModels,
