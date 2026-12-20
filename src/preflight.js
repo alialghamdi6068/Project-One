@@ -55,6 +55,37 @@ function scanDirectory(directory, root) {
   }
 }
 
+function restoreDataBackup(file) {
+  const dataRoot = path.dirname(file);
+  const backupRoot = path.join(dataRoot, "backups");
+  let snapshots = [];
+  try {
+    snapshots = fs.readdirSync(backupRoot, { withFileTypes: true })
+      .filter(entry => entry.isDirectory() && entry.name !== "recovery")
+      .map(entry => entry.name)
+      .sort()
+      .reverse();
+  } catch { return null; }
+
+  for (const snapshot of snapshots) {
+    const backupFile = path.join(backupRoot, snapshot, path.basename(file));
+    try {
+      const value = JSON.parse(fs.readFileSync(backupFile, "utf8"));
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const recoveryDir = path.join(backupRoot, "recovery");
+      fs.mkdirSync(recoveryDir, { recursive: true });
+      fs.copyFileSync(file, path.join(recoveryDir, path.basename(file) + "." + Date.now() + ".corrupt"));
+      const temporary = file + "." + process.pid + ".restore.tmp";
+      fs.copyFileSync(backupFile, temporary);
+      fs.renameSync(temporary, file);
+      return snapshot;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 function scanData(root) {
   const directory = path.join(root, "data");
   if (!fs.existsSync(directory)) return;
@@ -67,8 +98,14 @@ function scanData(root) {
       if (entry.isDirectory()) visit(absolute);
       else if (entry.isFile() && entry.name.endsWith(".json")) {
         const relative = path.relative(root, absolute).replace(/\\/g, "/");
-        try { JSON.parse(fs.readFileSync(absolute, "utf8")); }
-        catch (error) { add("error", relative, "Persistent JSON data is invalid: " + error.message); }
+        try {
+          const value = JSON.parse(fs.readFileSync(absolute, "utf8"));
+          if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Expected a JSON object.");
+        } catch (error) {
+          const restoredFrom = restoreDataBackup(absolute);
+          if (restoredFrom) add("warning", relative, "Invalid JSON was restored from backup " + restoredFrom + "; the damaged copy was preserved.");
+          else add("error", relative, "Persistent JSON data is invalid and no valid backup was found: " + error.message);
+        }
       }
     }
   };
