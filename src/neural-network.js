@@ -200,7 +200,15 @@ export function learnNeuralMemory(inputState, example = {}) {
   const state = normalizeState(inputState);
   const source = example.source === "curriculum" ? "curriculum" : "owner";
   const id = cleanText(example.id, 100);
-  if (id && state.memories.some(memory => memory.id === id)) return state;
+  let knownIds;
+  if (id) {
+    knownIds = state._knownMemoryIds;
+    if (!(knownIds instanceof Set)) {
+      knownIds = new Set(state.memories.map(memory => memory.id).filter(Boolean));
+      Object.defineProperty(state, "_knownMemoryIds", { value: knownIds, configurable: true });
+    }
+    if (knownIds.has(id)) return state;
+  }
   const category = cleanText(example.category, 40);
   const vector = vectorize(input, state.settings.inputs);
   const rate = state.learningRate;
@@ -216,6 +224,7 @@ export function learnNeuralMemory(inputState, example = {}) {
     cell.bias = Math.max(-2, Math.min(2, cell.bias + rate * errorSignal * 0.01));
   }
 
+  if (id) knownIds.add(id);
   state.memories.push({
     vector,
     source,
