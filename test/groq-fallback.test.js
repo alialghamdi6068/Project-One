@@ -54,7 +54,7 @@ test("Groq fallback bounds oversized history and keeps the newest messages", asy
   assert.ok(body.input.length <= 12);
   assert.ok(sentChars + body.instructions.length <= 14000);
   assert.equal(body.instructions.length, 5000);
-  assert.equal(body.max_output_tokens, 512);
+  assert.equal(body.max_output_tokens, 384);
   assert.match(body.input.at(-1).content[0].text, /Message 19/);
 });
 
