@@ -12,9 +12,9 @@ const env = {
   ASTRO_LLM_HOST: process.env.ASTRO_LLM_HOST || "127.0.0.1",
   ASTRO_LLM_PORT: process.env.ASTRO_LLM_PORT || "8090",
   ASTRO_LLM_CHECKPOINT: process.env.ASTRO_LLM_CHECKPOINT || "checkpoints/astro-small.pt",
-  OMP_NUM_THREADS: process.env.OMP_NUM_THREADS || "4",
-  MKL_NUM_THREADS: process.env.MKL_NUM_THREADS || "4",
-  OPENBLAS_NUM_THREADS: process.env.OPENBLAS_NUM_THREADS || "4"
+  OMP_NUM_THREADS: process.env.OMP_NUM_THREADS || "2",
+  MKL_NUM_THREADS: process.env.MKL_NUM_THREADS || "2",
+  OPENBLAS_NUM_THREADS: process.env.OPENBLAS_NUM_THREADS || "2"
 };
 
 let shuttingDown = false;
@@ -23,44 +23,55 @@ function stop(code = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
   for (const child of children) {
-    if (!child.killed) child.kill("SIGTERM");
+    if (child && !child.killed) child.kill("SIGTERM");
   }
   setTimeout(() => process.exit(code), 1500).unref();
 }
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => stop(0));
 
-const llm = spawn(python, ["-m", "astro_llm.server"], { stdio:"inherit", env });
-children.push(llm);
-llm.on("error", error => {
-  console.error("[Astro LLM] Could not start Python server:", error.message);
-  console.error("[Astro LLM] The startup command must create .venv and install requirements-astro-llm.txt.");
-  stop(1);
-});
-llm.on("exit", code => {
-  if (!shuttingDown) {
-    console.error("[Astro LLM] Server stopped unexpectedly.");
-    stop(code || 1);
-  }
-});
+function run(command, args, label) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: "inherit", env });
+    children.push(child);
+    child.once("error", reject);
+    child.once("exit", code => code === 0 ? resolve() : reject(new Error(label + " exited with code " + code)));
+  });
+}
 
-const bot = spawn(process.execPath, ["src/preflight.js"], { stdio:"inherit", env });
-children.push(bot);
-bot.on("error", error => {
-  console.error("[Astro] Could not start preflight:", error.message);
-  stop(1);
-});
-bot.on("exit", code => {
-  if (shuttingDown) return;
-  if (code !== 0) {
-    console.error("[Astro] Preflight failed; bot startup cancelled.");
-    stop(code || 1);
+async function prepareDataset() {
+  if (env.ASTRO_AUTO_DOWNLOAD_DATASET === "0") return;
+  const datasetPath = path.resolve("datasets/sft/instar.jsonl");
+  if (existsSync(datasetPath)) {
+    console.log("[Astro Data] Full Arabic dataset already exists; skipping download.");
     return;
   }
-  const main = spawn(process.execPath, ["src/index.js"], { stdio:"inherit", env });
-  children.push(main);
-  main.on("error", error => {
-    console.error("[Astro] Could not start Discord bot:", error.message);
+  console.log("[Astro Data] First startup: downloading the full InstAr-500k Arabic dataset. This is about 375 MB compressed and may take time.");
+  await run(python, ["-m", "astro_llm.download_instar", "--output", datasetPath], "Arabic dataset download");
+}
+
+async function start() {
+  try {
+    await prepareDataset();
+    if (shuttingDown) return;
+    const llm = spawn(python, ["-m", "astro_llm.server"], { stdio: "inherit", env });
+    children.push(llm);
+    llm.once("error", error => {
+      console.error("[Astro LLM] Could not start Python server:", error.message);
+      stop(1);
+    });
+    llm.once("exit", code => {
+      if (!shuttingDown) {
+        console.error("[Astro LLM] Server stopped unexpectedly.");
+        stop(code || 1);
+      }
+    });
+    await run(process.execPath, ["src/preflight.js"], "Astro preflight");
+    if (shuttingDown) return;
+    await run(process.execPath, ["src/index.js"], "Discord bot");
+    stop(0);
+  } catch (error) {
+    console.error("[Astro Startup]", error.message);
     stop(1);
-  });
-  main.on("exit", mainCode => stop(mainCode || 0));
-});
+  }
+}
+start();
