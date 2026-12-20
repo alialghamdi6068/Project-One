@@ -7,7 +7,7 @@ from .model import AstroConfig, AstroDecoder
 from .tokenizer import AstroTokenizer
 
 def collect_text(path: Path) -> list[str]:
-    files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file() and p.suffix.lower() in {".txt", ".md", ".jsonl"})
+    files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file() and p.name.lower() != "readme.md" and p.suffix.lower() in {".txt", ".md", ".jsonl"})
     rows = []
     for file in files:
         if file.suffix.lower() == ".jsonl":
