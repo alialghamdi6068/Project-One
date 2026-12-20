@@ -28,6 +28,7 @@ export default {
     apiKey: "",
     timeoutMs: 45000,
     maxTokens: 1024,
+    maxPromptChars: 30000,
     temperature: 0.65
   },
   github: {
