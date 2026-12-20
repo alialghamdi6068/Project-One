@@ -27,8 +27,39 @@ function convertTools(tools = []) {
   })));
 }
 
+function fitMessages(messages, maxChars) {
+  const limit = Math.max(8000, Math.min(60000, Math.floor(Number(maxChars) || 30000)));
+  const system = messages[0]?.role === "system" ? messages[0] : null;
+  const rest = system ? messages.slice(1) : messages;
+  const systemText = system?.content ?? "";
+  let remaining = Math.max(2000, limit - systemText.length);
+  const selected = [];
+  for (let index = rest.length - 1; index >= 0 && remaining > 0; index--) {
+    const message = rest[index];
+    const serializedSize = String(message.content ?? "").length +
+      (message.tool_calls ? JSON.stringify(message.tool_calls).length : 0) + 80;
+    if (serializedSize <= remaining) {
+      selected.unshift(message);
+      remaining -= serializedSize;
+      continue;
+    }
+    if (message.role === "user" && remaining > 1200) {
+      const content = String(message.content ?? "");
+      const allowance = Math.max(1000, remaining - 100);
+      const head = Math.floor(allowance * 0.55);
+      const tail = Math.max(0, allowance - head);
+      selected.unshift({ ...message, content: content.slice(0, head) +
+        "\n[Earlier context omitted to fit the local model context window]\n" +
+        content.slice(-tail) });
+    }
+    break;
+  }
+  return [...(system ? [system] : []), ...selected];
+}
+
 function convertContents(contents = []) {
   const messages = [];
+  const pendingToolIds = new Map();
   for (const item of contents) {
     const role = item?.role === "model" ? "assistant" : item?.role === "tool" ? "tool" : "user";
     const textParts = [];
@@ -38,17 +69,24 @@ function convertContents(contents = []) {
       if (part?.inlineData) textParts.push("[Image attachment omitted: this local text model endpoint does not accept Gemini inline image payloads.]");
       if (part?.functionCall?.name) {
         const name = String(part.functionCall.name);
+        const callIds = pendingToolIds.get(name) ?? [];
+        const callId = "astro-" + name + "-" + (callIds.length + 1);
+        callIds.push(callId);
+        pendingToolIds.set(name, callIds);
         toolCalls.push({
-          id: "astro-" + name,
+          id: callId,
           type: "function",
           function: { name, arguments: JSON.stringify(part.functionCall.args ?? {}) }
         });
       }
       if (part?.functionResponse) {
         const name = String(part.functionResponse.name ?? "tool");
+        const callIds = pendingToolIds.get(name) ?? [];
+        const callId = callIds.shift() ?? "astro-" + name + "-1";
+        pendingToolIds.set(name, callIds);
         messages.push({
           role: "tool",
-          tool_call_id: "astro-" + name,
+          tool_call_id: callId,
           content: JSON.stringify(part.functionResponse.response ?? {})
         });
       }
@@ -70,6 +108,7 @@ export function createLocalModel({
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxTokens = 1024,
   temperature = 0.65,
+  maxPromptChars = 30000,
   fetchImpl = globalThis.fetch
 } = {}) {
   if (!enabled) return null;
@@ -86,7 +125,8 @@ export function createLocalModel({
       messages.push({ role:"system", content:String(request.config.systemInstruction).slice(0, 16000) + "\n\n[LOCAL MODEL LIMITATIONS] This provider is text-only. If an image was attached, state that it cannot be inspected by this local model; do not claim to have seen it." });
     }
     messages.push(...convertContents(contents));
-    if (!messages.length) throw new Error("Local model received an empty prompt.");
+    const boundedMessages = fitMessages(messages, maxPromptChars);
+    if (!boundedMessages.length) throw new Error("Local model received an empty prompt.");
     const tools = convertTools(request?.config?.tools);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error("Local model request timed out.")), timeout);
@@ -99,7 +139,7 @@ export function createLocalModel({
         signal:controller.signal,
         body:JSON.stringify({
           model,
-          messages,
+          messages:boundedMessages,
           temperature:temp,
           max_tokens:outputLimit,
           ...(tools.length ? { tools, tool_choice:"auto" } : {})
