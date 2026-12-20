@@ -25,6 +25,8 @@ test("maps every action to a Discord permission", () => {
   assert.equal(permissionForAction("ban"), PermissionsBitField.Flags.BanMembers);
   assert.equal(permissionForAction("channelCreate"), PermissionsBitField.Flags.ManageChannels);
   assert.equal(permissionForAction("messageDelete"), PermissionsBitField.Flags.ManageMessages);
+  assert.equal(permissionForAction("sendMessage"), PermissionsBitField.Flags.SendMessages);
+  assert.equal(permissionForAction("monitorMessages"), PermissionsBitField.Flags.ManageGuild);
   assert.equal(permissionForAction("roleAdd"), PermissionsBitField.Flags.ManageRoles);
   assert.equal(permissionForAction("unknown"), null);
 });
