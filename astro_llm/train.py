@@ -16,11 +16,11 @@ def collect_text(path: Path) -> list[str]:
                 except json.JSONDecodeError: continue
                 if isinstance(item, dict):
                     if isinstance(item.get("messages"), list):
-                        text = "\n".join("<|" + str(m.get("role", "user")) + "|>\\n" + str(m.get("content", "")) for m in item["messages"] if isinstance(m, dict))
+                        text = "\n".join("<|" + str(m.get("role", "user")) + "|>\n" + str(m.get("content", "")) for m in item["messages"] if isinstance(m, dict))
                     else:
                         prompt = item.get("input", item.get("prompt", item.get("instruction", "")))
                         answer = item.get("output", item.get("completion", item.get("response", "")))
-                        text = ("<|user|>\\n" + str(prompt) + "\n<|assistant|>\\n" + str(answer)) if prompt or answer else str(item.get("text", item.get("content", "")))
+                        text = ("<|user|>\n" + str(prompt) + "\n<|assistant|>\n" + str(answer)) if prompt or answer else str(item.get("text", item.get("content", "")))
                     if text.strip(): rows.append(text.strip())
                 elif isinstance(item, str) and item.strip(): rows.append(item.strip())
         else:
