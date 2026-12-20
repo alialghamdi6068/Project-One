@@ -7,11 +7,11 @@ const STOP_WORDS = new Set([
 ]);
 
 function clean(value, limit = MAX_TEXT) {
-  return String(value ?? "").replace(/\\s+/g, " ").trim().slice(0, limit);
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
 }
 
 function terms(value) {
-  return clean(value, 3000).toLocaleLowerCase().match(/[\\p{L}\\p{N}]{2,}/gu) ?? [];
+  return clean(value, 3000).toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [];
 }
 
 export function createOwnerMemory() {
@@ -36,8 +36,8 @@ function normalize(input) {
 export function extractOwnerMemoryRequest(value) {
   const text = clean(value);
   const patterns = [
-    /^(?:احفظ|احفظ لي|سجل|خزن|تذكر|لا تنسى|لا تنس|خل ببالك)\\s*(?:أن|ان|إن|انه|إنه|إنّ|:)?\\s*([\\s\\S]+)$/iu,
-    /^(?:remember|save|store|keep in mind)\\s+(?:that\\s+)?([\\s\\S]+)$/iu
+    /^(?:احفظ|احفظ لي|سجل|خزن|تذكر|لا تنسى|لا تنس|خل ببالك)\s*(?:أن|ان|إن|انه|إنه|إنّ|:)?\s*([\s\S]+)$/iu,
+    /^(?:remember|save|store|keep in mind)\s+(?:that\s+)?([\s\S]+)$/iu
   ];
   for (const pattern of patterns) {
     const match = text.match(pattern);
@@ -79,7 +79,7 @@ export function recallOwnerFacts(input, query, limit = 5) {
 export function buildOwnerMemoryContext(input, query) {
   const matches = recallOwnerFacts(input, query, 5);
   if (!matches.length) return "";
-  return "[OWNER'S EXPLICIT LONG-TERM MEMORIES — private to the verified ASTRO owner]\\n" +
-    matches.map((item, index) => (index + 1) + ". " + item.text).join("\\n") +
-    "\\nUse these as remembered facts when relevant. If the current message corrects a memory, trust the current correction.";
+  return "[OWNER'S EXPLICIT LONG-TERM MEMORIES — private to the verified ASTRO owner]\n" +
+    matches.map((item, index) => (index + 1) + ". " + item.text).join("\n") +
+    "\nUse these as remembered facts when relevant. If the current message corrects a memory, trust the current correction.";
 }
