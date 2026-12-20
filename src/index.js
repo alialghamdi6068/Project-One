@@ -1830,9 +1830,34 @@ client.once(Events.ClientReady, async readyClient => {
   watchProjectFiles();
   applyBotPresence(readyClient.user);
   cleanExpired();
+
+  const startupIssues = [];
+  if (pluginRegistry.failed.length) {
+    startupIssues.push("PLUGIN LOAD FAILURES:\n" + pluginRegistry.failed.map(item =>
+      "- " + item.name + ": " + item.error
+    ).join("\n"));
+  }
+  if (config.localModel?.enabled === true) {
+    try {
+      const baseUrl = String(config.localModel.baseUrl || "http://127.0.0.1:11434/v1").replace(/\\/+$/, "");
+      const response = await fetch(baseUrl + "/models", { signal: AbortSignal.timeout(6000) });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const payload = await response.json();
+      const models = Array.isArray(payload.data) ? payload.data.map(item => item.id).join(", ") : "endpoint reachable";
+      console.info("[ASTRO MODEL] Local model endpoint reachable: " + models);
+    } catch (error) {
+      startupIssues.push("LOCAL MODEL ENDPOINT FAILED:\n" + String(error?.stack || error).slice(0, 1200));
+    }
+  }
+  if (startupIssues.length) {
+    await notifyOwner("ASTRO startup diagnostics", startupIssues.join("\n\n").slice(0, 3600));
+  } else {
+    console.info("[ASTRO DIAGNOSTICS] No plugin startup failures or configured local-model connectivity failures.");
+  }
+
   for (const guild of readyClient.guilds.cache.values()) {
     if (active(serverBlacklist[guild.id])) {
-      await guild.leave().catch(error => console.error("Could not leave blocked server:", error));
+      await guild.leave().catch(error => reportOwnerError("Could not leave blocked server", error));
     }
   }
 });
