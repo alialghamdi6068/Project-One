@@ -39,6 +39,31 @@ export default {
     const recent = new Map();
     let fatalInProgress = false;
 
+    async function writeStructuredLog(title, body) {
+      const dataRoot = path.resolve(process.env.ASTRO_DATA_DIR || path.join(process.cwd(), "data"));
+      const logDir = path.join(dataRoot, "logs");
+      const logFile = path.join(logDir, "diagnostics.jsonl");
+      await fs.mkdir(logDir, { recursive: true });
+      try {
+        const stat = await fs.stat(logFile);
+        if (stat.size > 5 * 1024 * 1024) {
+          for (let index = 4; index >= 1; index--) {
+            const source = logFile + "." + index;
+            const target = logFile + "." + (index + 1);
+            try { await fs.rename(source, target); } catch {}
+          }
+          await fs.rename(logFile, logFile + ".1");
+        }
+      } catch {}
+      const entry = {
+        timestamp: new Date().toISOString(),
+        level: /error|failed|exception|unavailable/i.test(title) ? "error" : "info",
+        title: shorten(title, 180),
+        details: shorten(body, 3500)
+      };
+      await fs.appendFile(logFile, JSON.stringify(entry) + "\\n", { encoding: "utf8", mode: 0o600 });
+    }
+
     async function sendOwnerReport(title, body, dedupeKey = title + ":" + body.slice(0, 180)) {
       const now = Date.now();
       const previous = recent.get(dedupeKey) ?? 0;
@@ -58,6 +83,11 @@ export default {
         body
       ].join("\n");
       const safe = shorten(report, MAX_MESSAGE - 20);
+      try {
+        await writeStructuredLog(title, body);
+      } catch (error) {
+        api.logger.error("Could not write structured diagnostics log:", redact(error?.message ?? error));
+      }
       try {
         const owner = await client.users.fetch(OWNER_ID);
         await owner.send({ content: "```text\n" + safe + "\n```", allowedMentions: { parse: [] } });
