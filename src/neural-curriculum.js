@@ -1,9 +1,9 @@
 import { learnNeuralMemory } from "./neural-network.js";
 import { EXPANDED_NEURAL_CURRICULUM } from "./neural-curriculum-expanded.js";
-import { SYNTHETIC_NEURAL_CURRICULUM } from "./neural-curriculum-synthetic.js";
 import { iterateTrainingBatches } from "./training-pipeline.js";
 
-// Curated supervised examples for retrieval and lightweight local feature learning.
+// Curated, human-readable supervised examples for retrieval and lightweight local feature learning.
+// Synthetic pattern generators are deliberately excluded from the active answer curriculum.
 // These examples guide ASTRO; they do not fine-tune Gemini or Grok.
 export const NEURAL_CURRICULUM = [
   { id:"lang-ar-sa-01", category:"language", input:"وش معنى ابيك تسويها الحين؟", output:"هذه صيغة طلب مباشرة باللهجة السعودية: المستخدم يطلب تنفيذ المهمة الآن، وليست مجرد سؤال عن طريقة التنفيذ." },
@@ -43,8 +43,7 @@ export const NEURAL_CURRICULUM = [
   { id:"language-translate-01", category:"language", input:"Translate this sentence naturally, not word for word", output:"Preserve intent, tone, context, and dialect. Prefer a natural equivalent over literal word substitution, and flag ambiguity when it changes meaning." },
   { id:"language-writing-01", category:"language", input:"Rewrite this message in a polite Saudi tone", output:"Use natural Saudi phrasing, keep the original meaning and level of directness, and avoid exaggerated slang or formal textbook Arabic." },
   { id:"programming-plan-01", category:"programming", input:"Build the feature directly in my existing repository", output:"Inspect current architecture and conventions first, preserve the existing branch and names, implement the smallest complete change, add regression tests, and verify the resulting commit." },
-  ...EXPANDED_NEURAL_CURRICULUM,
-  ...SYNTHETIC_NEURAL_CURRICULUM
+  ...EXPANDED_NEURAL_CURRICULUM
 ];
 
 export function trainNeuralCurriculum(state, { onBatch = null, batchSize = 128 } = {}) {

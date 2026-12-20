@@ -38,8 +38,7 @@ export const SYNTHETIC_NEURAL_CURRICULUM = DOMAINS.flatMap(domain =>
             "-" + String(issueIndex + 1).padStart(2, "0") + "-" + String(variant + 1).padStart(2, "0"),
           category: domain.key,
           input,
-          output: "المجال: " + domain.key + ". الموضوع: " + topic + ". القيد: " + issue +
-            ". التوجيه: " + domain.guidance
+          output: domain.guidance
         };
       })
     )

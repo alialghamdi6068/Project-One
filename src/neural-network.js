@@ -1,6 +1,6 @@
 import config from "../config.js";
 
-const VERSION = 6;
+const VERSION = 7;
 const DEFAULT_INPUTS = 4096;
 const DEFAULT_CELLS = 1024;
 const DEFAULT_MAX_CELLS = 10000;
@@ -93,6 +93,7 @@ function normalizeState(input, options = {}) {
       Number.isInteger(input.processedMessages) &&
       input.cells.every(cell => Array.isArray(cell?.weights) && cell.weights.length === input.settings.inputs) &&
       Array.isArray(input.memories)) return input;
+  const isSyntheticMigration = input?.version === 6;
   const isLegacy = input?.version !== VERSION;
   const configured = normalizeOptions({
     ...(input?.settings ?? {}),
@@ -109,7 +110,7 @@ function normalizeState(input, options = {}) {
   const cells = Array.from({ length: desiredCells }, (_, index) => {
     const source = sourceCells[index];
     const cell = createCell(index, settings.inputs);
-    if (!source || !Array.isArray(source.weights)) return cell;
+    if (isSyntheticMigration || !source || !Array.isArray(source.weights)) return cell;
     const length = Math.min(settings.inputs, source.weights.length);
     for (let i = 0; i < length; i++) {
       const value = Number(source.weights[i]);
@@ -120,8 +121,11 @@ function normalizeState(input, options = {}) {
   });
 
   const rawMemories = Array.isArray(input?.memories) ? input.memories : [];
+  const discardedSyntheticCount = isSyntheticMigration
+    ? rawMemories.filter(item => item?.source === "curriculum" && String(item.id || "").startsWith("synthetic-")).length
+    : 0;
   const memories = rawMemories.slice(-settings.maxMemories).filter(item =>
-    item && typeof item.text === "string"
+    item && typeof item.text === "string" && !(isSyntheticMigration && item.source === "curriculum" && String(item.id || "").startsWith("synthetic-"))
   ).map(item => {
     if (!isLegacy && Array.isArray(item.vector) && item.vector.every(pair =>
       Array.isArray(pair) && pair.length === 2 && Number.isInteger(pair[0]) &&
@@ -150,7 +154,7 @@ function normalizeState(input, options = {}) {
     version: VERSION,
     settings,
     learningRate: Math.max(0.001, Math.min(0.05, Number(input?.learningRate) || settings.learningRate)),
-    learnedExamples: Math.max(0, Math.floor(Number(input?.learnedExamples) || 0)),
+    learnedExamples: Math.max(0, Math.floor(Number(input?.learnedExamples) || 0) - discardedSyntheticCount),
     processedMessages: Math.max(0, Math.floor(Number(input?.processedMessages) || 0)),
     lastGrowthAt: Math.max(0, Math.floor(Number(input?.lastGrowthAt) || 0)),
     cells,
