@@ -20,7 +20,7 @@ function resolveRelativeImports(source, absolute, relative) {
   ];
   for (const pattern of patterns) {
     for (const match of source.matchAll(pattern)) {
-      if (match[1] === "./config.local.js" && !fs.existsSync(path.resolve(path.dirname(absolute), match[1]))) continue;
+      if (["./config.local.js", "../config.local.js"].includes(match[1]) && !fs.existsSync(path.resolve(path.dirname(absolute), match[1]))) continue;
       const target = path.resolve(path.dirname(absolute), match[1]);
       const candidates = [target, target + ".js", target + ".mjs", target + ".cjs", target + ".json", path.join(target, "index.js")];
       if (!candidates.some(candidate => fs.existsSync(candidate))) {
