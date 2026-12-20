@@ -21,6 +21,15 @@ export default {
     apiKey: "PUT_GROQ_API_KEY_HERE",
     model: "openai/gpt-oss-120b"
   },
+  localModel: {
+    enabled: false,
+    baseUrl: "http://127.0.0.1:8080/v1",
+    model: "astro-local",
+    apiKey: "",
+    timeoutMs: 45000,
+    maxTokens: 1024,
+    temperature: 0.65
+  },
   github: {
     token: "PUT_GITHUB_TOKEN_HERE"
   },
@@ -34,7 +43,7 @@ export default {
     cells: 96,
     maxCells: 256,
     inputs: 4096,
-    maxMemories: 2000,
+    maxMemories: 12000,
     growthEvery: 100,
     growthBatch: 8,
     learningRate: 0.015
