@@ -56,7 +56,7 @@ export default {
     learningRate: 0.015
   },
   behavior: {
-    maxHistoryMessages: 12,
+    maxHistoryMessages: 20,
     aiRateLimitWindowMs: 30000,
     aiRateLimitMaxRequests: 5,
     ownerReports: true,
