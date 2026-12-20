@@ -57,7 +57,7 @@ def main():
     for text in texts: stream.extend(tokenizer.encode(text))
     data = torch.tensor(stream, dtype=torch.long)
     if len(data) < args.seq_len + 2: raise SystemExit(f"Corpus is too small: {len(data)} tokens; need at least {args.seq_len + 2}.")
-    split = min(len(data) - 1, max(args.seq_len + 2, int(len(data) * 0.98)))
+    split = min(len(data), max(args.seq_len + 1, int(len(data) * 0.98)))
     train_data, val_data = data[:split], data[split:]
     if len(val_data) < args.seq_len + 2: val_data = train_data[-(args.seq_len + 2):]
     cfg = AstroConfig(max_seq_len=args.seq_len, d_model=args.d_model, n_layers=args.layers, n_heads=args.heads, n_kv_heads=args.kv_heads)
