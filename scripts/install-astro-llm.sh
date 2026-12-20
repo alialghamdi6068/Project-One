@@ -19,6 +19,6 @@ fi
 
 if [ ! -f .venv/.astro-llm-requirements ] || ! cmp -s requirements-astro-llm.txt .venv/.astro-llm-requirements; then
   .venv/bin/python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch>=2.3.0'
-  .venv/bin/python -m pip install --no-cache-dir 'fastapi>=0.115.0' 'uvicorn[standard]>=0.30.0'
+  .venv/bin/python -m pip install --no-cache-dir 'fastapi>=0.115.0' 'uvicorn[standard]>=0.30.0' 'numpy>=1.26.4'
   cp requirements-astro-llm.txt .venv/.astro-llm-requirements
 fi
