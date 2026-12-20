@@ -309,6 +309,8 @@ async function generateCloudWithProviders(options) {
   throw new Error("Cloud AI is enabled, but no valid Gemini or Groq API key is configured. Add gemini.apiKey or groq.apiKey to config.local.js.");
 }
 
+let localCheckpointWarningShown = false;
+
 async function generateWithProviders(options) {
   // Astro's own trained checkpoint is the primary model; no third-party LLM is required.
   if (localModel) {
@@ -316,9 +318,16 @@ async function generateWithProviders(options) {
       const generated = await localModel(options);
       return { ...generated, provider: "Astro LLM", needsFallback: false };
     } catch (error) {
-      reportOwnerError("Astro LLM inference failed; switching to native hybrid core", error);
-      // A missing/untrained checkpoint must not disable replies. Keep all requests
-      // on Astro's built-in local path until a trained checkpoint is available.
+      const missingCheckpoint = /Local model HTTP 503:.*no trained checkpoint/i.test(String(error?.message || error));
+      if (missingCheckpoint) {
+        if (!localCheckpointWarningShown) {
+          localCheckpointWarningShown = true;
+          console.warn("[ASTRO AI] Local checkpoint is not trained yet; using the safe hybrid fallback. This is an expected setup state, not a Discord request failure.");
+        }
+      } else {
+        reportOwnerError("Astro LLM inference failed; switching to native hybrid core", error);
+      }
+      // A missing/untrained checkpoint must not disable replies.
       const fallback = await hybridCore.generate({
         request: options.request,
         userText: options.userText,
