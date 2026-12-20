@@ -26,7 +26,7 @@ export function* iterateTrainingBatches(sources = [], options = {}) {
   const batchSize = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(Number(options.batchSize) || DEFAULT_BATCH_SIZE)));
   const maxExamples = options.maxExamples === undefined ? Number.MAX_SAFE_INTEGER : Math.max(0, Math.floor(Number(options.maxExamples) || 0));
   const recentLimit = Math.max(100, Math.min(MAX_RECENT_KEYS, Math.floor(Number(options.recentLimit) || MAX_RECENT_KEYS)));
-  const recentIds = new Set(), recentPrompts = new Set(), idQueue = [], promptQueue = [];
+  const recentIds = new Set(), recentPairs = new Set(), idQueue = [], pairQueue = [];
   let batch = [], accepted = 0;
   const sourceList = Array.isArray(sources) ? sources : [sources];
   for (const source of sourceList) {
@@ -35,12 +35,13 @@ export function* iterateTrainingBatches(sources = [], options = {}) {
       if (accepted >= maxExamples) break;
       const inspected = inspectTrainingExample(raw, options);
       if (!inspected.accepted) continue;
-      const example = inspected.example, promptKey = example.input.toLocaleLowerCase();
-      if (recentIds.has(example.id) || recentPrompts.has(promptKey)) continue;
-      recentIds.add(example.id); recentPrompts.add(promptKey);
-      idQueue.push(example.id); promptQueue.push(promptKey);
+      const example = inspected.example;
+      const pairKey = example.input.toLocaleLowerCase() + "\u0000" + example.output.toLocaleLowerCase();
+      if (recentIds.has(example.id) || recentPairs.has(pairKey)) continue;
+      recentIds.add(example.id); recentPairs.add(pairKey);
+      idQueue.push(example.id); pairQueue.push(pairKey);
       while (idQueue.length > recentLimit) recentIds.delete(idQueue.shift());
-      while (promptQueue.length > recentLimit) recentPrompts.delete(promptQueue.shift());
+      while (pairQueue.length > recentLimit) recentPairs.delete(pairQueue.shift());
       batch.push(example); accepted++;
       if (batch.length >= batchSize) { yield batch; batch = []; }
     }
