@@ -91,7 +91,7 @@ def main() -> None:
     parser.add_argument("--dedupe-db", default="datasets/corpus/dedupe.sqlite3")
     parser.add_argument("--min-chars", type=int, default=80)
     parser.add_argument("--max-chars", type=int, default=200000)
-    parser.add_argument("--target-gb", type=float, default=10.0, help="Stop after this many output bytes.")
+    parser.add_argument("--target-gb", type=float, default=10.0, help="Stop after this many output bytes.")\n    parser.add_argument("--resume", action="store_true", help="Append and skip hashes already in the dedupe database.")
     args = parser.parse_args()
     if args.min_chars < 1 or args.max_chars < args.min_chars or args.target_gb <= 0:
         raise SystemExit("Invalid size limits.")
