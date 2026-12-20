@@ -47,7 +47,7 @@ export function auditProject(root = process.cwd()) {
         for (const pattern of importPatterns) {
           for (const match of source.matchAll(pattern)) {
             const specifier = match[1];
-            if (specifier === "./config.local.js" && !fs.existsSync(path.resolve(path.dirname(absolute), specifier))) continue;
+            if (["./config.local.js", "../config.local.js"].includes(specifier) && !fs.existsSync(path.resolve(path.dirname(absolute), specifier))) continue;
             const target = path.resolve(path.dirname(absolute), specifier);
             const candidates = [target, target + ".js", target + ".mjs", target + ".cjs", target + ".json", path.join(target, "index.js")];
             if (!candidates.some(candidate => fs.existsSync(candidate))) {
