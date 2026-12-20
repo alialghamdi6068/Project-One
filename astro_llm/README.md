@@ -59,6 +59,6 @@ Do not expose the service directly to the public internet without HTTPS, authent
 - No pretrained weights or included training corpus.
 - No claims of billions of examples or production-level reasoning.
 - No KV cache yet; generation is a research prototype and can be slow.
-- No tool-calling protocol yet; Astro's Discord permissions and actions remain in the bot layer.
+- The API accepts function schemas and can parse schema-limited JSON tool calls when the model generates the expected format. This behavior must be represented in training data and evaluated; it is not guaranteed by random or lightly trained weights. Discord permission checks remain in the bot layer.
 - The API currently supports text-only chat completions.
 - Train, validate, and benchmark before relying on the model. Never put private Discord messages into a shared training corpus without informed consent.
