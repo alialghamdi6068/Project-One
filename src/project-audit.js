@@ -38,12 +38,53 @@ export function auditProject(root = process.cwd()) {
       try {
         const source = fs.readFileSync(absolute, "utf8");
         parse(source, { sourceType: "unambiguous", plugins: ["jsx"] });
+        const importPatterns = [
+          /\\bfrom\\s*["'](\\.{1,2}\\/[^"']+)["']/g,
+          /\\bimport\\s*["'](\\.{1,2}\\/[^"']+)["']/g,
+          /\\bimport\\s*\\(\\s*["'](\\.{1,2}\\/[^"']+)["']/g,
+          /\\brequire\\s*\\(\\s*["'](\\.{1,2}\\/[^"']+)["']/g
+        ];
+        for (const pattern of importPatterns) {
+          for (const match of source.matchAll(pattern)) {
+            const specifier = match[1];
+            const target = path.resolve(path.dirname(absolute), specifier);
+            const candidates = [target, target + ".js", target + ".mjs", target + ".cjs", target + ".json", path.join(target, "index.js")];
+            if (!candidates.some(candidate => fs.existsSync(candidate))) {
+              add("error", relative, "Unresolved relative import: " + specifier);
+            }
+          }
+        }
       } catch (error) {
         add("error", relative, "JavaScript syntax error: " + String(error.message || error).split("\n")[0], error.loc?.line ?? null);
       }
     }
   };
   visit(root);
+
+  const dataRoot = path.join(root, "data");
+  const inspectData = directory => {
+    let entries = [];
+    try { entries = fs.readdirSync(directory, { withFileTypes: true }); }
+    catch (error) {
+      add("warning", path.relative(root, directory) || "data", "Could not inspect persistent data: " + error.message);
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name === "backups" || entry.name.startsWith("." ) || entry.isSymbolicLink()) continue;
+      const absolute = path.join(directory, entry.name);
+      if (entry.isDirectory()) inspectData(absolute);
+      else if (entry.isFile() && entry.name.endsWith(".json")) {
+        const relative = path.relative(root, absolute).replace(/\\\\/g, "/");
+        try { JSON.parse(fs.readFileSync(absolute, "utf8")); }
+        catch (error) { add("error", relative, "Persistent JSON data is invalid; it was not modified: " + error.message); }
+      }
+    }
+  };
+  if (fs.existsSync(dataRoot)) inspectData(dataRoot);
+
+  if (!packageJson.scripts?.start) add("warning", "package.json", "Missing npm start script.");
+  if (!packageJson.scripts?.test) add("warning", "package.json", "Missing npm test script.");
+  if (!packageJson.scripts?.check) add("warning", "package.json", "Missing npm check script.");
 
   for (const dependency of ["discord.js", "@google/genai", "@babel/parser"]) {
     if (!packageJson.dependencies?.[dependency] && !packageJson.devDependencies?.[dependency]) {
