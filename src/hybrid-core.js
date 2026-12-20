@@ -2,13 +2,13 @@ import { planTask, formatTaskPlan } from "./task-planner.js";
 import { correctArabicSpelling } from "./language-understanding.js";
 
 function clean(value, max = 3000) {
-  return String(value ?? "").replace(/\\s+/g, " ").trim().slice(0, max);
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 function requestText(request) {
   const contents = Array.isArray(request?.contents) ? request.contents : [];
   for (let i = contents.length - 1; i >= 0; i--) {
     if (contents[i]?.role !== "user") continue;
-    const value = (contents[i].parts ?? []).filter(part => typeof part?.text === "string").map(part => part.text).join("\\n");
+    const value = (contents[i].parts ?? []).filter(part => typeof part?.text === "string").map(part => part.text).join("\n");
     if (value) return value;
   }
   return "";
@@ -17,11 +17,11 @@ function toolResults(request) {
   return (request?.contents ?? []).flatMap(item => (item?.parts ?? []).filter(part => part?.functionResponse).map(part => part.functionResponse));
 }
 function rememberedAnswer(value) {
-  const match = String(value ?? "").match(/\\| response:\\s*([\\s\\S]*)$/i);
+  const match = String(value ?? "").match(/\| response:\s*([\s\S]*)$/i);
   return match ? clean(match[1], 1800) : "";
 }
 function isFollowUp(text) {
-  return /^(?:لا\\s*(?:مو|مب|ماني|اقصد|أقصد|قصدي)|مو\\s+كذا|مب\\s+كذا|قصدي|اقصد|أقصد|طيب|تمام|ايه|إيه|لا|كذا|نفسه|غيره|عدله|عدّلها|سوها|سويه|كمّل|كمل|ليش|ليه|وش تقصد|ما فهمت)[!.؟\\s،,]*$/iu.test(text.trim());
+  return /^(?:لا\s*(?:مو|مب|ماني|اقصد|أقصد|قصدي)|مو\s+كذا|مب\s+كذا|قصدي|اقصد|أقصد|طيب|تمام|ايه|إيه|لا|كذا|نفسه|غيره|عدله|عدّلها|سوها|سويه|كمّل|كمل|ليش|ليه|وش تقصد|ما فهمت)[!.؟\s،,]*$/iu.test(text.trim());
 }
 function recentUserText(history) {
   if (!Array.isArray(history)) return "";
@@ -56,7 +56,7 @@ export function createHybridCore({
           return payload.ok === false
             ? "تعذر تنفيذ الطلب: " + clean(payload.error || detail || "سبب غير محدد", 500)
             : clean(detail || "تم تنفيذ الإجراء والتحقق من نتيجته.", 1400);
-        }).join("\\n");
+        }).join("\n");
         return { response: { text, functionCalls: [] }, provider: "ASTRO Hybrid", needsFallback: false };
       }
 
