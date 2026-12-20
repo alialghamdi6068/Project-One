@@ -279,13 +279,14 @@ async function notifyOwner(title, description) {
 }
 
 async function generateCloudWithProviders(options) {
+  const { userText, message, ...providerOptions } = options;
   if (localModel) return localModel({ request:options.request });
   if (!ai) {
     if (groqFallback) return groqFallback({ request:options.request });
     throw new Error("API fallback is enabled, but no Gemini or Groq credentials are configured.");
   }
   return generateWithProviderFallback({
-    ...options,
+    ...providerOptions,
     fallbackProvider: async ({ request, error }) => {
       if (groqFallback) return groqFallback({ request });
       throw error;
@@ -1481,7 +1482,8 @@ async function askAstro(message, referencedMessage = null) {
       ...(availableTools.length ? { tools: availableTools } : {})
     }
   };
-  let generated = await generateAiResponse({\n    userText, message,\n    generateContent: params => ai.models.generateContent(params),
+  let generated = await generateAiResponse({
+    userText, message,\n    generateContent: params => ai.models.generateContent(params),
     primaryModel: config.gemini.model,
     fallbackModels: config.gemini.fallbackModels,
     request: geminiRequest,
@@ -1565,6 +1567,7 @@ async function askAstro(message, referencedMessage = null) {
 const monitoringAlertCooldowns = new Map();
 
 async function inspectMonitoredMessage(message, settings) {
+  if (!apiFallbackEnabled) return;
   if (!message.guild || !settings?.enabled || !settings.notifyUserId || !message.content?.trim()) return;
   if (message.author.id === settings.notifyUserId || message.author.bot) return;
   const key = message.guildId + ":" + message.author.id;

@@ -2,7 +2,7 @@ import config from "../config.js";
 
 const VERSION = 6;
 const DEFAULT_INPUTS = 4096;
-const DEFAULT_CELLS = 96;
+const DEFAULT_CELLS = 1024;
 const DEFAULT_MAX_CELLS = 10000;
 const DEFAULT_MAX_MEMORIES = 12000;
 const DEFAULT_GROWTH_EVERY = 100;

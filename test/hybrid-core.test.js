@@ -40,3 +40,13 @@ test("hybrid core marks unknown requests for optional fallback without invoking 
   assert.equal(result.needsFallback, true);
   assert.match(result.response.text, /محلي/);
 });
+
+import { createNeuralState, getNeuralStats } from "../src/neural-network.js";
+
+test("CPU-only profile starts with 1,024 cells and allows a 10,000-cell ceiling", () => {
+  const stats = getNeuralStats(createNeuralState());
+  assert.equal(stats.cells, 1024);
+  assert.equal(stats.maxCells, 10000);
+  assert.equal(stats.inputsPerCell, 4096);
+  assert.equal(stats.maxSynapses, 40960000);
+});
