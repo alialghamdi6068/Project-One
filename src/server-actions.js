@@ -136,7 +136,7 @@ export function permissionForAction(action) {
     threadCreate: FLAGS.CreatePublicThreads, threadArchive: FLAGS.ManageThreads,
     threadLock: FLAGS.ManageThreads, createInvite: FLAGS.CreateInstantInvite,
     voiceMute: FLAGS.MuteMembers, voiceDeafen: FLAGS.DeafenMembers,
-    voiceMove: FLAGS.MoveMembers, voiceDisconnect: FLAGS.MoveMembers
+    voiceMove: FLAGS.MoveMembers, voiceDisconnect: FLAGS.MoveMembers, sendMessage: FLAGS.SendMessages
   };
   return map[action] ?? null;
 }
