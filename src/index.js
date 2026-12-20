@@ -937,14 +937,25 @@ async function handleConversationalModeration(message, aiAction = null) {
     if (action.roleId) {
       role = await message.guild.roles.fetch(action.roleId).catch(() => null);
       if (!role || role.managed || role.id === message.guild.id) return { error: "الرتبة غير موجودة أو ما أقدر أعدلها." };
-      if ((!isGuildOwner && requester.roles.highest.comparePositionTo(role) <= 0) || botMember.roles.highest.comparePositionTo(role) <= 0) {
+      if (action.action !== "sendMessage" &&
+        ((!isGuildOwner && requester.roles.highest.comparePositionTo(role) <= 0) || botMember.roles.highest.comparePositionTo(role) <= 0)) {
         return { error: "لازم رتبتك ورتبتي تكون أعلى من الرتبة المطلوب تعديلها." };
+      }
+      if (action.action === "sendMessage" && !role.mentionable &&
+        !botMember.permissions.has(PermissionsBitField.Flags.MentionEveryone)) {
+        return { error: "ما أقدر أمنشن الرتبة؛ خلّها قابلة للمنشن أو عطِ ASTRO صلاحية MentionEveryone." };
       }
     }
     if (action.channelId) {
       const channel = await message.guild.channels.fetch(action.channelId).catch(() => null);
       if (!channel || channel.guildId !== message.guildId) return { error: "ما لقيت الروم المطلوب في هالسيرفر." };
       action.resolvedChannel = channel;
+    }
+    if (action.action === "sendMessage" && (!action.resolvedChannel?.isTextBased() || typeof action.resolvedChannel.send !== "function")) {
+      return { error: "حدد روم كتابي أقدر أرسل فيه." };
+    }
+    if (action.action === "sendMessage" && (typeof action.content !== "string" || !action.content.trim() || action.content.length > 1800)) {
+      return { error: "اكتب نص الرسالة (بحد أقصى 1800 حرف)." };
     }
     if (action.parentId) {
       const parent = await message.guild.channels.fetch(action.parentId).catch(() => null);
@@ -1011,6 +1022,14 @@ async function handleConversationalModeration(message, aiAction = null) {
       case "messageDelete":
         await action.resolvedMessage.delete();
         return "أبشر بي، حذفت الرسالة اللي رديت عليها.";
+      case "sendMessage": {
+        const roleMentions = role ? [role.id] : [];
+        await action.resolvedChannel.send({
+          content: String(action.content).slice(0, 1800) + (role ? " <@&" + role.id + ">" : ""),
+          allowedMentions: { parse: [], roles: roleMentions, repliedUser: false }
+        });
+        return "تم إرسال الرسالة" + (role ? " مع منشن رتبة " + role.name : "") + " في " + action.resolvedChannel.toString() + ".";
+      }
       case "channelCreate": {
         const typeMap = {
           text: ChannelType.GuildText, announcement: ChannelType.GuildAnnouncement,
@@ -1168,7 +1187,7 @@ async function handleConversationalModeration(message, aiAction = null) {
     action.name = action.name.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").slice(0, 100);
     if (!action.name) return reject("عطني اسم واضح للرتبة.");
   }
-  if (!action.channelId && ["channelDelete","channelRename","channelLock","channelUnlock","slowmode","channelTopic","channelParent","channelNSFW","threadCreate","threadArchive","threadLock","createInvite"].includes(action.action)) {
+  if (!action.channelId && ["channelDelete","channelRename","channelLock","channelUnlock","slowmode","channelTopic","channelParent","channelNSFW","threadCreate","threadArchive","threadLock","createInvite","sendMessage"].includes(action.action)) {
     action.channelId = message.channelId;
   }
   if (!action.messageId && action.action === "messageDelete" && referencedMessage?.id) {
@@ -1360,12 +1379,13 @@ async function askAstro(message, referencedMessage = null) {
       parameters: {
         type: "OBJECT",
         properties: {
-          action: { type: "STRING", enum: ["ban","unban","kick","timeout","timeoutRemove","purge","messageDelete","channelCreate","channelDelete","channelRename","channelLock","channelUnlock","slowmode","roleCreate","roleDelete","roleAdd","roleRemove","nickname","guildEdit","channelTopic","channelParent","channelNSFW","roleEdit","rolePermissions","channelPermission","threadCreate","threadArchive","threadLock","createInvite","voiceMute","voiceDeafen","voiceMove","voiceDisconnect"] },
+          action: { type: "STRING", enum: ["sendMessage","ban","unban","kick","timeout","timeoutRemove","purge","messageDelete","channelCreate","channelDelete","channelRename","channelLock","channelUnlock","slowmode","roleCreate","roleDelete","roleAdd","roleRemove","nickname","guildEdit","channelTopic","channelParent","channelNSFW","roleEdit","rolePermissions","channelPermission","threadCreate","threadArchive","threadLock","createInvite","voiceMute","voiceDeafen","voiceMove","voiceDisconnect"] },
           targetId: { type: "STRING", description: "Discord user ID from a real mention or verified context; required for member actions." },
-          roleId: { type: "STRING", description: "Discord role ID from a real role mention or verified context." },
+          roleId: { type: "STRING", description: "Discord role ID from a real role mention or a role found in the live server inventory. For sendMessage, this role is mentioned in the outgoing message." },
           channelId: { type: "STRING", description: "Discord channel ID from a real channel mention or verified context. Omit only when the current channel is clearly the target." },
           messageId: { type: "STRING", description: "ID of the exact message being replied to, when deleting a replied-to message." },
           name: { type: "STRING", description: "Name required by actions that create or rename a role, channel, or nickname. Infer it from the current and recent conversation; do not ask again if already provided." },
+          content: { type: "STRING", description: "For sendMessage: the exact message body to post in the selected channel. Preserve the user's wording and intent." },
           channelType: { type: "STRING", enum: ["text","announcement","voice","stage","forum","category"] },
           topic: { type: "STRING", description: "Channel topic, up to 1024 characters." },
           description: { type: "STRING", description: "Server description." },
