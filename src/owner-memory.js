@@ -36,7 +36,7 @@ function normalize(input) {
 export function extractOwnerMemoryRequest(value) {
   const text = clean(value);
   const patterns = [
-    /^(?:احفظ لي|احفظ|سجل|خزن|تذكر|لا تنسى|لا تنس|خل ببالك)\s*(?:أن|ان|إن|انه|إنه|إنّ|:)?\s*([\s\S]+)$/iu,
+    /^(?:احفظ لي|احفظ|سجل|خزن|تذكر|لا تنسى|لا تنس|خل ببالك)(?:\s+(?:أن|ان|إن|انه|إنه|إنّ))?\s*[:،-]?\s*([\s\S]+)$/iu,
     /^(?:remember|save|store|keep in mind)\s+(?:that\s+)?([\s\S]+)$/iu
   ];
   for (const pattern of patterns) {
