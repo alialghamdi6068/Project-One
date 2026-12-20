@@ -162,7 +162,7 @@ if (issues.length > 28) lines.push("Additional issues omitted: " + (issues.lengt
 const report = lines.join("\n");
 console.info("[ASTRO PREFLIGHT] " + errors.length + " error(s), " + warnings.length + " warning(s).");
 
-let token = process.env.DISCORD_TOKEN || "";
+let token = process.env.ASTRO_DISCORD_TOKEN || process.env.DISCORD_TOKEN || "";
 try {
   const configModule = await import("../config.js");
   token = configModule.default?.discord?.token || token;
