@@ -48,8 +48,11 @@ export const NEURAL_CURRICULUM = [
 
 export function trainNeuralCurriculum(state) {
   let trained = state;
+  const knownIds = new Set((trained.memories ?? []).map(memory => memory.id).filter(Boolean));
   for (const example of NEURAL_CURRICULUM) {
+    if (example.id && knownIds.has(example.id)) continue;
     trained = learnNeuralMemory(trained, { ...example, source: "curriculum" });
+    if (example.id) knownIds.add(example.id);
   }
   return trained;
 }
