@@ -61,6 +61,8 @@ export function readJson(file, fallback = {}) {
   }
 
   if (!isRecord(value)) {
+    const recovered = recoverFromBackup(file);
+    if (recovered) return recovered;
     throw new Error(`Data file ${file} must contain a JSON object. It was not overwritten.`);
   }
   return value;
