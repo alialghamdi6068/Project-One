@@ -50,3 +50,24 @@ test("CPU-only profile starts with 1,024 cells and allows a 10,000-cell ceiling"
   assert.equal(stats.inputsPerCell, 4096);
   assert.equal(stats.maxSynapses, 40960000);
 });
+
+test("hybrid core corrects common Saudi spelling before retrieval", async () => {
+  let retrieved = "";
+  const core = createHybridCore({ recall: query => { retrieved=query; return [{score:.9,text:"Curriculum example — request: هذا اللي ابيه | response: فهمت قصدك."}]; } });
+  const result = await core.generate({userText:"هاذا الي ابيه"});
+  assert.equal(retrieved,"هذا اللي ابيه");
+  assert.equal(result.response.text,"فهمت قصدك.");
+});
+test("hybrid core uses the previous user turn to resolve short corrections", async () => {
+  let retrieved="";
+  const core=createHybridCore({recall:query=>{retrieved=query;return[]}});
+  const result=await core.generate({userText:"لا مو كذا",history:[{role:"user",text:"خل البوت يرد باللهجة السعودية"},{role:"assistant",text:"تم."}]});
+  assert.match(retrieved,/خل البوت يرد باللهجة السعودية لا مو كذا/);
+  assert.match(result.response.text,/تكملة لكلامك السابق/);
+});
+test("hybrid core suppresses low-confidence local language generation", async () => {
+  const core=createHybridCore({generateLocally:()=>({text:"كلام غير مفهوم",matchedOrder:2,confidence:.2})});
+  const result=await core.generate({userText:"اشرح موضوع غير موجود في المنهج"});
+  assert.notEqual(result.response.text,"كلام غير مفهوم");
+  assert.equal(result.needsFallback,true);
+});

@@ -25,3 +25,14 @@ test("provides the original message and a separate spelling aid to the AI", () =
   assert.match(context, /Normalized spelling aid/);
   assert.match(context, /ORIGINAL MESSAGE IS AUTHORITATIVE/);
 });
+
+test("corrects common Saudi Arabic spelling slips while preserving negation", async () => {
+  const { correctArabicSpelling } = await import("../src/language-understanding.js");
+  const result = correctArabicSpelling("هاذا الي ابيه بس مابي تغيره");
+  assert.equal(result.corrected, "هذا اللي ابيه بس مابي تغيره");
+  assert.match(result.corrected, /مابي/);
+});
+test("normalizes elongated Saudi dialect words", async () => {
+  const { correctArabicSpelling } = await import("../src/language-understanding.js");
+  assert.equal(correctArabicSpelling("مرررره ابغاك تسويها").corrected, "مرة ابغاك تسويها");
+});

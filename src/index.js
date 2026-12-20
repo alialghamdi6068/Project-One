@@ -303,7 +303,7 @@ async function generateCloudWithProviders(options) {
 }
 
 async function generateWithProviders(options) {
-  const local = await hybridCore.generate({ request:options.request, userText:options.userText, message:options.message });
+  const local = await hybridCore.generate({ request:options.request, userText:options.userText, message:options.message, history:options.history });
   if (!local.needsFallback) return local;
   if (localModel) {
     try {
@@ -1512,7 +1512,7 @@ async function askAstro(message, referencedMessage = null) {
     }
   };
   let generated = await generateAiResponse({
-    userText, message,
+    userText, message, history,
     generateContent: params => ai.models.generateContent(params),
     primaryModel: config.gemini.model,
     fallbackModels: config.gemini.fallbackModels,

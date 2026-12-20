@@ -1,53 +1,9 @@
 import { franc } from "franc-min";
-
-const ARABIC_SCRIPT = /[\u0600-\u06FF]/u;
-const ARABIZI_HINTS = /\b(?:wallah|walla|shlon|shlonak|shlonik|esh|eish|weish|wesh|abgha|abغى|abi|y3ni|3adi|mafi|mafi|mub|mob)\b/iu;
-
-export function normalizeArabicForUnderstanding(value) {
-  return String(value ?? "")
-    .normalize("NFKC")
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ؤ/g, "و")
-    .replace(/ئ/g, "ي")
-    .replace(/هاذا/gu, "هذا")
-    .replace(/هاذي/gu, "هذي")
-    .replace(/المشكله/gu, "المشكلة")
-    .replace(/الموجوده/gu, "الموجودة")
-    .replace(/الاخطاء/gu, "الأخطاء")
-    .replace(/([\p{L}])\1{2,}/gu, "$1$1")
-    .replace(/[!?؟.,،؛:]{2,}/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-export function detectMessageLanguage(value) {
-  const text = String(value ?? "").trim();
-  if (!text) return "unknown";
-  const hasArabic = ARABIC_SCRIPT.test(text);
-  const hasLatin = /[A-Za-z]/.test(text);
-  if (hasArabic && hasLatin) return "Arabic mixed with English";
-  if (hasArabic) return "Arabic; infer the regional dialect from wording and context";
-  if (ARABIZI_HINTS.test(text)) return "Arabizi (Arabic written with Latin characters/numbers)";
-  try {
-    const code = franc(text, { minLength: 10 });
-    return code === "und" ? "unknown or mixed language" : "language code: " + code;
-  } catch {
-    return "unknown or mixed language";
-  }
-}
-
-export function buildLanguageUnderstandingContext(value) {
-  const original = String(value ?? "").trim();
-  const normalized = normalizeArabicForUnderstanding(original);
-  const language = detectMessageLanguage(original);
-  return [
-    "[LANGUAGE UNDERSTANDING HINT — ORIGINAL MESSAGE IS AUTHORITATIVE]",
-    "Detected language style: " + language,
-    "Original text: " + original,
-    "Normalized spelling aid (not a replacement): " + normalized,
-    "Interpret the original message using the conversation and reply target. The normalized line only helps with spelling and elongated letters; it is not a translation and may be imperfect.",
-    "[END LANGUAGE UNDERSTANDING HINT]"
-  ].join("\n");
-}
+const ARABIC_SCRIPT=/[\u0600-\u06FF]/u;
+const ARABIZI_HINTS=/\b(?:wallah|walla|shlon|shlonak|shlonik|esh|eish|weish|wesh|abgha|abغى|abi|y3ni|3adi|mafi|mub|mob)\b/iu;
+const SPELLING_MAP=new Map(Object.entries({"هاذا":"هذا","هاذاك":"ذاك","هاذي":"هذي","هاذولا":"هذولا","هاذولي":"هذولي","المشكله":"المشكلة","الموجوده":"الموجودة","الاخطاء":"الأخطاء","الاشياء":"الأشياء","لاكن":"لكن","كدا":"كذا","كذاا":"كذا","مرهه":"مرة","مررره":"مرة","مره":"مرة","اللى":"اللي","الي":"اللي","ابغا":"ابغى","مادري":"ما أدري","مدري":"ما أدري","انتا":"أنت","انتي":"أنتِ","وشو":"وش","y3ni":"يعني","3adi":"عادي","wallah":"والله","walla":"والله","shlon":"شلون","shlonak":"شلونك","shlonik":"شلونك","abgha":"ابغى","abi":"ابي","mafi":"مافي"}));
+const PROTECTED=new Set(["لا","مو","مب","ماني","مابي","ما","مافي","مهو","غير","بدون","بس","إلا","الا","أو","او","انا","أنا","انت","أنت","هو","هي","هم","هذا","هذي","هذولا","وش","ايش","ليه","ليش","كيف","كم"]);
+export function normalizeArabicForUnderstanding(value){return String(value??"").normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/هاذا/gu,"هذا").replace(/هاذي/gu,"هذي").replace(/المشكله/gu,"المشكلة").replace(/الموجوده/gu,"الموجودة").replace(/([\p{L}])\1{2,}/gu,"$1$1").replace(/[!?؟.,،؛:]{2,}/gu," ").replace(/\s+/g," ").trim()}
+export function correctArabicSpelling(value){const normalized=normalizeArabicForUnderstanding(value),corrections=[];const corrected=normalized.replace(/[\p{L}\p{N}_+#.-]+/gu,token=>{const replacement=SPELLING_MAP.get(token.toLowerCase());if(!replacement||replacement===token||PROTECTED.has(token))return token;corrections.push({from:token,to:replacement});return replacement});return{original:String(value??""),normalized,corrected,corrections}}
+export function detectMessageLanguage(value){const text=String(value??"").trim();if(!text)return"unknown";const hasArabic=ARABIC_SCRIPT.test(text),hasLatin=/[A-Za-z]/.test(text);if(hasArabic&&hasLatin)return"Arabic mixed with English";if(hasArabic)return"Arabic; infer the regional dialect from wording and context";if(ARABIZI_HINTS.test(text))return"Arabizi (Arabic written with Latin characters/numbers)";try{const code=franc(text,{minLength:10});return code==="und"?"unknown or mixed language":"language code: "+code}catch{return"unknown or mixed language"}}
+export function buildLanguageUnderstandingContext(value){const original=String(value??"").trim(),result=correctArabicSpelling(original),language=detectMessageLanguage(original);return["[LANGUAGE UNDERSTANDING HINT — ORIGINAL MESSAGE IS AUTHORITATIVE]","Detected language style: "+language,"Original text: "+original,"Normalized spelling aid: "+result.normalized,"Likely typo-corrected reading: "+result.corrected,"Preserve negation words exactly: لا، مو، مب، ماني، مابي، ما، بدون. Never remove or reverse them.","Treat the corrected reading only as a spelling hint. Preserve the user's actual intent, dialect, names, quantities, and sentence structure. If correction is uncertain, prefer the original.","[END LANGUAGE UNDERSTANDING HINT]"].join("\n")}
