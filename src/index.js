@@ -310,40 +310,32 @@ async function generateCloudWithProviders(options) {
 }
 
 async function generateWithProviders(options) {
-  // The cloud model is the actual conversation engine. The native hybrid core
-  // is only a fallback; it must never replace a capable model's answer with a
-  // canned/local template merely because it considers a prompt familiar.
-  if (apiFallbackEnabled) {
+  // Astro's own trained checkpoint is the primary model; no third-party LLM is required.
+  if (localModel) {
     try {
-      return await generateCloudWithProviders(options);
+      const generated = await localModel(options);
+      return { ...generated, provider: "Astro LLM", needsFallback: false };
     } catch (error) {
-      reportOwnerError("Cloud AI provider failed", error);
-      if (localModel) {
-        try {
-          const generated = await localModel(options);
-          return { ...generated, needsFallback: false };
-        } catch (localError) {
-          reportOwnerError("Local GGUF model failed", localError);
-        }
-      }
-      // Do not fall back to the template/statistical responder when cloud AI
-      // is enabled: that was the source of repetitive, non-conversational text.
+      reportOwnerError("Astro LLM inference failed", error);
       return {
-        response: {
-          text: "نموذج ASTRO السحابي غير متاح حاليًا. تأكد من مفتاح Gemini وإعداد apiFallback.enabled ثم أعد المحاولة."
-        },
-        provider: "AI unavailable",
+        response: { text: "نموذج Astro LLM غير متاح حالياً. تأكد أن خادم Astro شغّال وأن checkpoint مدرّب موجود، ثم جرّب مرة ثانية." },
+        provider: "Astro LLM unavailable",
         needsFallback: true
       };
     }
   }
 
-  if (localModel) {
+  // External providers remain an explicit opt-in only; the default is Astro-only.
+  if (apiFallbackEnabled) {
     try {
-      const generated = await localModel(options);
-      return { ...generated, needsFallback: false };
+      return await generateCloudWithProviders(options);
     } catch (error) {
-      reportOwnerError("Local GGUF model failed", error);
+      reportOwnerError("Optional external AI provider failed", error);
+      return {
+        response: { text: "Astro LLM غير مهيأ. شغّل خادم النموذج الخاص بك أولاً." },
+        provider: "AI unavailable",
+        needsFallback: true
+      };
     }
   }
 
