@@ -32,9 +32,9 @@ export default {
     baseUrl: "http://127.0.0.1:11434/v1",
     model: "qwen3:8b",
     apiKey: "",
-    timeoutMs: 45000,
-    maxTokens: 2048,
-    maxPromptChars: 60000,
+    timeoutMs: 90000,
+    maxTokens: 1024,
+    maxPromptChars: 24000,
     temperature: 0.65
   },
   github: {
