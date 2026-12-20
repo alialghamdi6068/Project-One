@@ -59,6 +59,7 @@ function runInDocker(language, source) {
     child.stderr.on("data", chunk => {
       stderr += chunk.toString("utf8");
       if (stdout.length + stderr.length > MAX_OUTPUT) {
+        stopContainer();
         child.kill("SIGKILL");
         finish(null, { outputLimited: true, stdout: stdout.slice(0, MAX_OUTPUT), stderr: stderr.slice(0, MAX_OUTPUT) });
       }
