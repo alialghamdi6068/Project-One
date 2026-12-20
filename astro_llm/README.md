@@ -86,3 +86,19 @@ SFT is a second stage and requires an already-trained Astro checkpoint with the 
 ```
 
 Resume SFT by adding `--resume` with the same arguments. The trainer checks CPU and RAM pressure and pauses briefly when configured thresholds are exceeded. Run it only during low traffic; resource checks do not guarantee the Discord bot will remain responsive. The SFT checkpoint is a separate artifact and must be selected explicitly for inference after evaluation.
+
+
+## Full Arabic dataset (automatic on first startup)
+
+Astro downloads the complete public `ClusterlabAi/InstAr-500k` dataset automatically on the first `npm start` through `src/start-with-llm.js`. It streams the 481,281 rows into `datasets/sft/instar.jsonl`, preserves useful metadata, writes to a temporary file, then atomically renames it when complete. Later restarts skip the download if the final file exists.
+
+- Dataset card: https://huggingface.co/datasets/ClusterlabAi/InstAr-500k
+- License declared by the dataset publisher: Apache-2.0
+- Published download size: about 375 MB; decoded dataset size: about 1.09 GB.
+- Set `ASTRO_AUTO_DOWNLOAD_DATASET=0` to disable automatic download.
+- Manual download: `.venv/bin/python -m astro_llm.download_instar`
+- To replace an existing dataset: add `--force`.
+
+The dataset binary is deliberately **not committed to GitHub**: it is about 375 MB and is stored as a runtime data artifact on the server, not source code. GitHub repository storage is not an appropriate place for this corpus. The download is data preparation only; it does not train model weights.
+
+SFT still requires a compatible pretrained Astro checkpoint. The current project does not yet contain proof of a trained base checkpoint, so the downloaded corpus alone will not make the bot a trained assistant.
