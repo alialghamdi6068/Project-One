@@ -124,7 +124,7 @@ async function notifyOwner(token, report) {
     const channel = await channelResponse.json();
     const messageResponse = await fetch("https://discord.com/api/v10/channels/" + channel.id + "/messages", {
       method: "POST", headers,
-      body: JSON.stringify({ content: "```text\\n" + report.slice(0, 1870) + "\\n```", allowed_mentions: { parse: [] } }),
+      body: JSON.stringify({ content: "```text\n" + report.slice(0, 1870) + "\n```", allowed_mentions: { parse: [] } }),
       signal: AbortSignal.timeout(8000)
     });
     if (!messageResponse.ok) throw new Error("Discord DM send failed with HTTP " + messageResponse.status);
