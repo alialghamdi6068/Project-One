@@ -22,8 +22,7 @@ export default {
     model: "openai/gpt-oss-120b"
   },
   apiFallback: {
-    // Cloud Gemini is ASTRO's primary conversation engine.
-    // Set true in config.local.js too if that file overrides this example.
+    // External model providers are disabled by default; Astro LLM is primary.
     enabled: false
   },
   localModel: {
