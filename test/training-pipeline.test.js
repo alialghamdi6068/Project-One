@@ -9,7 +9,7 @@ test("training validator accepts useful stable examples and rejects malformed re
   assert.equal(inspectTrainingExample({ ...example("three"), output: example("three").input }).reason, "echo-pair");
 });
 test("training batches are bounded and duplicate IDs and prompts are skipped", () => {
-  const records = [example("one"), example("two", "Explain Rust ownership", "Rust ownership controls how values are moved and borrowed."), example("one", "A different prompt", "This duplicate ID must be ignored."), example("three", "How does JavaScript work?", "A duplicate prompt must be ignored."), example("four", "Explain SQL indexes", "Indexes speed up selected database lookups.")];
+  const records = [example("one"), example("two", "Explain Rust ownership", "Rust ownership controls how values are moved and borrowed."), example("one", "A different prompt", "This duplicate ID must be ignored."), example("three", "How does JavaScript work?", "JavaScript executes code in a runtime."), example("four", "Explain SQL indexes", "Indexes speed up selected database lookups.")];
   const batches = [...iterateTrainingBatches([records], { batchSize: 2, recentLimit: 100 })];
   assert.deepEqual(batches.map(batch => batch.length), [2, 1]);
   assert.deepEqual(batches.flat().map(item => item.id), ["one", "two", "four"]);
