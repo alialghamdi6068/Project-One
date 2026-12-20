@@ -8,7 +8,7 @@ function normalizeText(value, limit) {
   return String(value ?? "").normalize("NFKC").replace(/\u0000/g, "").replace(/\s+/g, " ").trim().slice(0, limit);
 }
 
-export function inspectTrainingExample(example, { minInputChars = 4, minOutputChars = 8 } = {}) {
+export function inspectTrainingExample(example, { minInputChars = 1, minOutputChars = 8 } = {}) {
   if (!example || typeof example !== "object" || Array.isArray(example)) return { accepted: false, reason: "invalid-record" };
   const id = normalizeText(example.id, 120);
   const category = normalizeText(example.category, 48);
