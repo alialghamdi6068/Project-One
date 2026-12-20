@@ -1,11 +1,11 @@
 # Astro — Discord AI
 
-ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private settings are stored in config.local.js, which is ignored by Git. ASTRO uses Discord Do Not Disturb status.
+Astro is a multilingual Discord AI assistant connected to its own independently implemented language model. Private settings are stored in config.local.js, which is ignored by Git. The bot uses Discord Do Not Disturb status.
 
 ## Setup
 
 1. Install Node.js 20.11 or newer.
-2. Copy config.example.js to config.local.js, then fill discord.token, discord.clientId, and gemini.apiKey. For owner-authorized GitHub edits, set ASTRO_GITHUB_TOKEN as a private host environment variable. Never commit tokens or config.local.js.
+2. Copy config.example.js to config.local.js, then fill discord.token and discord.clientId. Install and train Astro LLM using astro_llm/README.md, then set localModel.baseUrl and localModel.apiKey if the model runs on a separate host. For owner-authorized GitHub edits, set ASTRO_GITHUB_TOKEN as a private host environment variable. Never commit tokens or config.local.js.
 4. Enable Message Content Intent and Server Members Intent for AI and member-related moderation features.
 5. Run `/invite` and use its Add ASTRO button. It requests Administrator because the full conversational server-management feature set needs broad Discord permissions; review the permissions and select the server in Discord before authorizing.
 6. Run npm install.
