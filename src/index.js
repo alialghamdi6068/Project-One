@@ -94,7 +94,7 @@ const neuralExamplesBeforeTraining = getNeuralStats(neuralState).curriculumExamp
 neuralState = trainNeuralCurriculum(neuralState);
 if (getNeuralStats(neuralState).curriculumExamples !== neuralExamplesBeforeTraining) {
   saveJson(dataFiles.neural, neuralState);
-  console.info("[ASTRO NEURAL] Loaded " + getNeuralStats(neuralState).curriculumExamples + " curated language/programming examples.");
+  console.info("[ASTRO NEURAL] Loaded " + getNeuralStats(neuralState).curriculumExamples + " curriculum examples (curated and synthetic).");
 }
 const ai = config.gemini?.apiKey && config.gemini.apiKey !== "PUT_GEMINI_API_KEY_HERE"
   ? new GoogleGenAI({ apiKey: config.gemini.apiKey })
