@@ -22,11 +22,13 @@ export default {
     model: "openai/gpt-oss-120b"
   },
   apiFallback: {
-    // Set true here or in config.local.js to opt in to Gemini/Groq fallback.
-    enabled: false
+    // Cloud Gemini is ASTRO's primary conversation engine.
+    // Set true in config.local.js too if that file overrides this example.
+    enabled: true
   },
   localModel: {
-    enabled: true,
+    enabled: false,
+    // Optional fallback only. Cloud Gemini is the primary conversation model.
     // OpenAI-compatible local inference: Ollama (11434/v1), llama.cpp (8080/v1), or vLLM.
     // Keep disabled until the selected model server is installed and reachable.
     baseUrl: "http://127.0.0.1:11434/v1",
