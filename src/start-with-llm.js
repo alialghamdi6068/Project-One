@@ -11,7 +11,7 @@ const env = {
   ...process.env,
   ASTRO_LLM_HOST: process.env.ASTRO_LLM_HOST || "127.0.0.1",
   ASTRO_LLM_PORT: process.env.ASTRO_LLM_PORT || "8090",
-  ASTRO_LLM_CHECKPOINT: process.env.ASTRO_LLM_CHECKPOINT || "checkpoints/astro-small.pt",
+  ASTRO_LLM_CHECKPOINT: process.env.ASTRO_LLM_CHECKPOINT || "checkpoints/astro-sft.pt",
   OMP_NUM_THREADS: process.env.OMP_NUM_THREADS || "2",
   MKL_NUM_THREADS: process.env.MKL_NUM_THREADS || "2",
   OPENBLAS_NUM_THREADS: process.env.OPENBLAS_NUM_THREADS || "2"
