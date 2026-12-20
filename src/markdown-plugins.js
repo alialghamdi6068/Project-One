@@ -64,7 +64,7 @@ export async function importMarkdownSkill(url, directory = path.resolve(process.
       parsed.pathname = "/" + [parts[0], parts[1], ...parts.slice(3)].join("/");
     }
   }
-  if (!/\\.md$/i.test(parsed.pathname)) throw new Error("لازم يكون الرابط المباشر لملف .md، مثل raw.githubusercontent.com.");
+  if (!/\.md$/i.test(parsed.pathname)) throw new Error("لازم يكون الرابط المباشر لملف .md، مثل raw.githubusercontent.com.");
   const response = await fetchImpl(parsed.href, { redirect: "error", signal: AbortSignal.timeout(12000), headers: { accept: "text/markdown,text/plain;q=0.9,*/*;q=0.1" } });
   const markdown = await readMarkdownResponse(response);
   return importMarkdownSkillContent(markdown, path.basename(parsed.pathname), directory);
