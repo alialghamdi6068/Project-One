@@ -61,7 +61,7 @@ export default {
         title: shorten(title, 180),
         details: shorten(body, 3500)
       };
-      await fs.appendFile(logFile, JSON.stringify(entry) + "\\n", { encoding: "utf8", mode: 0o600 });
+      await fs.appendFile(logFile, JSON.stringify(entry) + "\n", { encoding: "utf8", mode: 0o600 });
     }
 
     async function sendOwnerReport(title, body, dedupeKey = title + ":" + body.slice(0, 180)) {
