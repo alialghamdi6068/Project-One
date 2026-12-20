@@ -1,3 +1,13 @@
-const ACTIVITY_TYPES=new Set(["Playing","Watching","Listening","Competing"]),STATUS_TYPES=new Set(["online","idle","dnd","invisible"]);
-export function normalizeBotPresence(input={},fallback={}){const s=input&&typeof input==="object"?input:{},b=fallback&&typeof fallback==="object"?fallback:{};return{enabled:s.enabled!==false,status:STATUS_TYPES.has(s.status)?s.status:(STATUS_TYPES.has(b.status)?b.status:"dnd"),type:ACTIVITY_TYPES.has(s.type)?s.type:(ACTIVITY_TYPES.has(b.type)?b.type:"Watching"),text:String(s.text??b.text??"ASTRO • AI Assistant").trim().slice(0,128)};}
-export function buildDiscordPresence(settings={}){const v=normalizeBotPresence(settings),types={Playing:0,Listening:2,Watching:3,Competing:5};return{status:v.status,activities:v.enabled&&v.text?[{name:v.text,type:types[v.type]??3}]:[]};}
+const STATUS_TYPES=new Set(["online","idle","dnd","invisible"]);
+const FIXED_ACTIVITY={enabled:true,status:"dnd",type:"Watching",text:"W morg hosting"};
+
+export function normalizeBotPresence(){
+  return {...FIXED_ACTIVITY};
+}
+
+export function buildDiscordPresence(){
+  return {
+    status:FIXED_ACTIVITY.status,
+    activities:[{name:FIXED_ACTIVITY.text,type:3}]
+  };
+}
