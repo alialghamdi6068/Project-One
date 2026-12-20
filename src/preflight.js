@@ -167,6 +167,10 @@ try {
   const configModule = await import("../config.js");
   token = configModule.default?.discord?.token || token;
 } catch (error) {
+  try {
+    const localConfig = await import("../config.local.js");
+    token = localConfig.default?.discord?.token || token;
+  } catch {}
   if (!token) console.error("[ASTRO PREFLIGHT] Could not load Discord configuration:", error.message);
 }
 
