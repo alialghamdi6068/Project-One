@@ -42,7 +42,7 @@ export default {
   },
   neuralNetwork: {
     cells: 96,
-    maxCells: 256,
+    maxCells: 10000,
     inputs: 4096,
     maxMemories: 12000,
     growthEvery: 100,
