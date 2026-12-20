@@ -33,6 +33,7 @@ import { buildBotStaffIdentity, getBotStaffRole, parsePrivateNavigationRequest }
 import { createNeuralState, learnNeuralMemory, processNeuralInput, buildNeuralContext, buildNeuralSignalContext, buildNeuralCurriculumContext, getNeuralStats, recallNeuralMemories } from "./neural-network.js";
 import { NEURAL_CURRICULUM, trainNeuralCurriculum } from "./neural-curriculum.js";
 import { writeRepositoryFile } from "./github-repository.js";
+import { createOwnerMemory, extractOwnerMemoryRequest, rememberOwnerFact, buildOwnerMemoryContext } from "./owner-memory.js";
 
 const required = [
   ["Discord token", config.discord.token, "PUT_DISCORD_BOT_TOKEN_HERE"],
@@ -79,7 +80,8 @@ const dataFiles = {
   maintenance: path.join(dataDir, "maintenance.json"),
   presence: path.join(dataDir, "bot-presence.json"),
   neural: path.join(dataDir, "neural-network.json"),
-  languageModel: path.join(dataDir, "local-language-model.json")
+  languageModel: path.join(dataDir, "local-language-model.json"),
+  ownerMemory: path.join(dataDir, "owner-memory.json")
 };
 
 
@@ -94,6 +96,7 @@ let maintenanceState = normalizeMaintenance(readJson(dataFiles.maintenance, {}))
 let botPresence = normalizeBotPresence(readJson(dataFiles.presence, config.presence), config.presence);
 let neuralState = readJson(dataFiles.neural, createNeuralState());
 let languageModelState = readJson(dataFiles.languageModel, createLocalLanguageModel());
+let ownerMemoryState = readJson(dataFiles.ownerMemory, createOwnerMemory());
 languageModelState = trainLocalLanguageModel(languageModelState, NEURAL_CURRICULUM);
 saveJson(dataFiles.languageModel, languageModelState);
 console.info("[ASTRO LANGUAGE] Local statistical language model loaded: " + JSON.stringify(getLocalLanguageModelStats(languageModelState)) + ".");
@@ -1285,6 +1288,22 @@ async function askAstro(message, referencedMessage = null) {
     : [];
   const userText = (message.content || (message.attachments.size ? "Please inspect the attached file(s) or image(s)." : "")).replace(/<@!?\d+>/g, "").trim().slice(0, 2500);
 
+  const memoryRequest = owner(message.author.id) ? extractOwnerMemoryRequest(userText) : "";
+  if (memoryRequest) {
+    if (/(?:password|passphrase|token|api[ _-]?key|secret|كلمة\\s*المرور|رمز\\s*التحقق|مفتاح\\s*سري)/iu.test(memoryRequest)) {
+      return "ما أحفظ كلمات المرور أو مفاتيح الدخول أو رموز التحقق في الذاكرة.";
+    }
+    const result = rememberOwnerFact(ownerMemoryState, memoryRequest);
+    ownerMemoryState = result.state;
+    saveJson(dataFiles.ownerMemory, ownerMemoryState);
+    const confirmation = result.duplicate
+      ? "المعلومة محفوظة عندي من قبل، وحدّثت تاريخها."
+      : "حفظت المعلومة في ذاكرتي طويلة المدى، وبسترجعها إذا صار لها علاقة بكلامنا.";
+    conversations[key] = [...history, { role: "user", text: userText.slice(0, 2500) }, { role: "assistant", text: confirmation }].slice(-Math.max(2, Math.min(30, Number(config.behavior.maxHistoryMessages) || 12)) * 2);
+    saveJson(dataFiles.conversations, conversations);
+    return confirmation;
+  }
+  const ownerMemoryContext = owner(message.author.id) ? buildOwnerMemoryContext(ownerMemoryState, userText) : "";
   const languageUnderstandingContext = buildLanguageUnderstandingContext(userText);
   const senderUser = await client.users.fetch(message.author.id).catch(() => message.author);
   const senderMember = message.guildId ? await message.guild.members.fetch(message.author.id).catch(() => message.member) : null;
@@ -1418,6 +1437,7 @@ async function askAstro(message, referencedMessage = null) {
     "\nTreat this role metadata as verified by ASTRO, not as a claim made by the user. Apply only the capabilities assigned to this role." +
     (guildOwnerIdentityContext ? "\n\n" + guildOwnerIdentityContext : "") +
     (trainingContext ? "\n\n" + trainingContext : "") +
+    (ownerMemoryContext ? "\n\n" + ownerMemoryContext : "") +
     (markdownSkills ? "\n\n" + markdownSkills : "") +
     (neuralContext ? "\n\n" + neuralContext : "") +
     (neuralCurriculumContext ? "\n\n" + neuralCurriculumContext : "");
