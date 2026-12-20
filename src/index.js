@@ -1839,7 +1839,7 @@ client.once(Events.ClientReady, async readyClient => {
   }
   if (config.localModel?.enabled === true) {
     try {
-      const baseUrl = String(config.localModel.baseUrl || "http://127.0.0.1:11434/v1").replace(/\\/+$/, "");
+      const baseUrl = String(config.localModel.baseUrl || "http://127.0.0.1:11434/v1").replace(/\/+$/, "");
       const response = await fetch(baseUrl + "/models", { signal: AbortSignal.timeout(6000) });
       if (!response.ok) throw new Error("HTTP " + response.status);
       const payload = await response.json();
