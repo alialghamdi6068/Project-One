@@ -58,7 +58,7 @@ export default {
       const safe = shorten(report, MAX_MESSAGE - 20);
       try {
         const owner = await client.users.fetch(OWNER_ID);
-        await owner.send({ content: "'''text\n" + safe + "\n'''", allowedMentions: { parse: [] } });
+        await owner.send({ content: "```text\n" + safe + "\n```", allowedMentions: { parse: [] } });
       } catch (error) {
         api.logger.error("Could not DM the owner diagnostic report:", redact(error?.message ?? error));
         process.stderr.write("[ASTRO DIAGNOSTICS] Owner DM failed: " + redact(error?.message ?? error) + "\n");
