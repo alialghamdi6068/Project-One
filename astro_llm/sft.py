@@ -23,7 +23,7 @@ def read_pairs(root: Path):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--data",required=True); p.add_argument("--output",default="checkpoints/astro-sft.pt")
+    p.add_argument("--data",required=True); p.add_argument("--base-checkpoint",required=True,help="Pretrained Astro checkpoint to fine-tune"); p.add_argument("--output",default="checkpoints/astro-sft.pt")
     p.add_argument("--steps",type=int,default=1000); p.add_argument("--batch-size",type=int,default=1)
     p.add_argument("--seq-len",type=int,default=256); p.add_argument("--lr",type=float,default=1e-4)
     p.add_argument("--save-every",type=int,default=100); p.add_argument("--threads",type=int,default=2)
@@ -36,7 +36,7 @@ def main():
     torch.set_num_threads(a.threads); random.seed(a.seed); torch.manual_seed(a.seed)
     device="cpu"; tok=AstroTokenizer(); pairs=read_pairs(Path(a.data))
     cfg=AstroConfig(max_seq_len=a.seq_len,d_model=128,n_layers=4,n_heads=4,n_kv_heads=2)
-    model=AstroDecoder(cfg); opt=torch.optim.AdamW(model.parameters(),lr=a.lr)
+    model=AstroDecoder(cfg)\n    base=torch.load(a.base_checkpoint,map_location="cpu",weights_only=False)\n    if base.get("config") != model.config_dict(): raise SystemExit("Base checkpoint architecture mismatch; use the same 128/4/4/2 architecture.")\n    model.load_state_dict(base["model"]); opt=torch.optim.AdamW(model.parameters(),lr=a.lr)
     out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True); start=0
     if a.resume:
         if not out.exists(): raise SystemExit("No checkpoint exists to resume.")
@@ -49,7 +49,7 @@ def main():
         target=tok.encode(answer,add_special_tokens=False)+[tok.EOS]
         if len(target)<2: continue
         # Keep the answer intact; trim the oldest prompt bytes if necessary.
-        prefix=prefix[-max(0,a.seq_len-len(target)):]
+        keep=max(0,a.seq_len-len(target))\n        prefix=prefix[-keep:] if keep else []
         ids=[tok.BOS]+prefix+target
         if len(ids)>a.seq_len+1: ids=ids[-(a.seq_len+1):]
         answer_start=1+len(prefix)
