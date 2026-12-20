@@ -44,7 +44,8 @@ function socialReply(text) {
 export function createHybridCore({
   getStats = () => ({ cells: 0, maxCells: 0, synapses: 0, memories: 0, curriculumExamples: 0 }),
   recall = () => [],
-  parseAction = null
+  parseAction = null,
+  generateLocally = null
 } = {}) {
   return {
     async generate({ request, userText, message, history = [] } = {}) {
@@ -99,6 +100,23 @@ export function createHybridCore({
         };
       }
 
+      if (typeof generateLocally === "function") {
+        try {
+          const generated = generateLocally(retrievalQuery, { temperature: 0.68, maxTokens: 90 });
+          if (generated && typeof generated.text === "string" && generated.text.trim().length >= 12 &&
+              Number(generated.confidence ?? 0) >= 0.28) {
+            return {
+              response: { text: generated.text.trim(), functionCalls: [] },
+              provider: generated.provider || "ASTRO Local Language Model",
+              needsFallback: false,
+              diagnostics: { confidence: generated.confidence, matchedOrder: generated.matchedOrder }
+            };
+          }
+        } catch (error) {
+          console.warn("[ASTRO LANGUAGE] Local generation skipped:", String(error?.message || error).slice(0, 180));
+        }
+      }
+
       const plan = planTask(query);
       if (plan && /(?:plan|خطة|كيف أبدأ|من وين أبدأ|outline)/iu.test(query)) {
         return { response: { text: formatTaskPlan(plan), functionCalls: [] }, provider: "ASTRO Local Planner", needsFallback: false };
@@ -109,7 +127,7 @@ export function createHybridCore({
         response: {
           text: followUp && previous
             ? "تقصد نكمل على موضوعنا اللي قبل؟ عطِني الجزء اللي تقصده وبمشي معك عليه."
-            : "وصلتني رسالتك، بس ما عندي حالياً نموذج محادثة مدرّب يقدر يصيغ جواب موثوق لكل المواضيع. أقدر أرد على التحيات والطلبات البسيطة، لكن عشان يصير Astro يسولف ويفهم بشكل طبيعي نحتاج نشغّل نموذج لغوي فعلي.",
+            : "فهمت عليك. عطِني تفاصيل أكثر عن قصدك وبجاوبك على قد المعلومات المتاحة عندي.",
           functionCalls: []
         },
         provider: "ASTRO Hybrid",
