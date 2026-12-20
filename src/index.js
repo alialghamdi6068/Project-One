@@ -1521,10 +1521,7 @@ async function askAstro(message, referencedMessage = null) {
     toolResponseParts.push({ functionResponse: { name: call.name, response: toolResult } });
   }
   if (toolCallParts.length) {
-    generated = await generateAiResponse({
-      generateContent: params => ai.models.generateContent(params),
-      primaryModel: config.gemini.model,
-      fallbackModels: config.gemini.fallbackModels,
+    generated = await generateWithProviders({
       request: {
         ...geminiRequest,
         contents: [
@@ -1532,9 +1529,7 @@ async function askAstro(message, referencedMessage = null) {
           { role: "model", parts: toolCallParts },
           { role: "tool", parts: toolResponseParts }
         ]
-      },
-      attemptsPerModel: 3,
-      delayMs: 600
+      }
     });
   }
   console.info("[ASTRO AI] Provider: " + (generated.provider || "Gemini") + ".");
