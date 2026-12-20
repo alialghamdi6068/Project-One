@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 
 const TIMEOUT_MS = 8000;
 const MAX_OUTPUT = 4500;
@@ -11,8 +12,13 @@ function runInDocker(language, source) {
   return new Promise((resolve, reject) => {
     const selected = IMAGES[language];
     if (!selected) return reject(new Error("Unsupported language."));
+    const containerName = "astro-code-" + randomUUID();
+    const stopContainer = () => {
+      const stopper = spawn("docker", ["kill", containerName], { stdio: "ignore", windowsHide: true });
+      stopper.unref?.();
+    };
     const args = [
-      "run", "--rm", "--pull=never",
+      "run", "--rm", "--pull=never", "--name", containerName,
       "--network", "none",
       "--memory=256m", "--cpus=0.5", "--pids-limit=32",
       "--read-only",
@@ -36,6 +42,7 @@ function runInDocker(language, source) {
       else resolve(result);
     };
     const timer = setTimeout(() => {
+      stopContainer();
       child.kill("SIGKILL");
       finish(null, { timedOut: true, stdout, stderr });
     }, TIMEOUT_MS);
@@ -44,6 +51,7 @@ function runInDocker(language, source) {
     child.stdout.on("data", chunk => {
       stdout += chunk.toString("utf8");
       if (stdout.length + stderr.length > MAX_OUTPUT) {
+        stopContainer();
         child.kill("SIGKILL");
         finish(null, { outputLimited: true, stdout: stdout.slice(0, MAX_OUTPUT), stderr: stderr.slice(0, MAX_OUTPUT) });
       }
