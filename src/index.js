@@ -2,10 +2,10 @@ import {
   Client, GatewayIntentBits, Partials, Events,
   PermissionsBitField, ChannelType, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle
 } from "discord.js";
-import { GoogleGenAI } from "@google/genai";
 import { createAiRecoveryTracker, generateWithProviderFallback, isTemporaryAiError, isQuotaExhaustedAiError } from "./ai-resilience.js";
 import { createGroqFallback } from "./groq-fallback.js";
 import { createLocalModel } from "./local-model.js";
+import { createHybridCore } from "./hybrid-core.js";
 import { auditProject, buildAuditContext, formatAuditReport } from "./project-audit.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -28,7 +28,7 @@ import { buildDiscordMessageContext, buildDiscordProfileContext, getDiscordEmbed
 import { inspectDiscordServer } from "./discord-server-intelligence.js";
 import { buildLanguageUnderstandingContext } from "./language-understanding.js";
 import { buildBotStaffIdentity, getBotStaffRole, parsePrivateNavigationRequest } from "./bot-navigation.js";
-import { createNeuralState, learnNeuralMemory, processNeuralInput, buildNeuralContext, buildNeuralSignalContext, buildNeuralCurriculumContext, getNeuralStats } from "./neural-network.js";
+import { createNeuralState, learnNeuralMemory, processNeuralInput, buildNeuralContext, buildNeuralSignalContext, buildNeuralCurriculumContext, getNeuralStats, recallNeuralMemories } from "./neural-network.js";
 import { trainNeuralCurriculum } from "./neural-curriculum.js";
 import { writeRepositoryFile } from "./github-repository.js";
 
@@ -96,16 +96,25 @@ if (getNeuralStats(neuralState).curriculumExamples !== neuralExamplesBeforeTrain
   saveJson(dataFiles.neural, neuralState);
   console.info("[ASTRO NEURAL] Loaded " + getNeuralStats(neuralState).curriculumExamples + " curriculum examples (curated and synthetic).");
 }
-const ai = config.gemini?.apiKey && config.gemini.apiKey !== "PUT_GEMINI_API_KEY_HERE"
-  ? new GoogleGenAI({ apiKey: config.gemini.apiKey })
-  : null;
-const groqFallback = createGroqFallback({
+const apiFallbackEnabled = config.apiFallback?.enabled === true;
+let ai = null;
+if (apiFallbackEnabled && config.gemini?.apiKey && config.gemini.apiKey !== "PUT_GEMINI_API_KEY_HERE") {
+  const { GoogleGenAI } = await import("@google/genai");
+  ai = new GoogleGenAI({ apiKey: config.gemini.apiKey });
+}
+const groqFallback = apiFallbackEnabled ? createGroqFallback({
   apiKey: config.groq?.apiKey,
   model: config.groq?.model || "llama-3.3-70b-versatile"
+}) : null;
+const localModel = apiFallbackEnabled && config.localModel?.enabled === true ? createLocalModel(config.localModel) : null;
+const hybridCore = createHybridCore({
+  getStats: () => getNeuralStats(neuralState),
+  recall: (query, limit, source) => recallNeuralMemories(neuralState, query, limit, source),
+  parseAction: parseServerAction
 });
-const localModel = createLocalModel(config.localModel ?? {});
-console.info("[ASTRO AI] Groq fallback: " + (groqFallback ? "enabled" : "disabled") + ".");
-console.info("[ASTRO AI] Local model: " + (localModel ? "enabled at " + (config.localModel?.baseUrl || "http://127.0.0.1:8080/v1") : "disabled") + ".");
+console.info("[ASTRO AI] Native hybrid core: enabled.");
+console.info("[ASTRO AI] External API fallback: " + (apiFallbackEnabled ? "manually enabled" : "disabled (default)") + ".");
+console.info("[ASTRO AI] Optional local model endpoint: " + (localModel ? "enabled" : "disabled") + ".");
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -269,51 +278,26 @@ async function notifyOwner(title, description) {
   }
 }
 
-async function generateWithProviders(options) {
-  const request = options.request;
-  if (config.localModel?.enabled === true) {
-    if (!localModel) throw new Error("ASTRO local model is enabled but could not be initialized.");
-    return localModel({ request });
-  }
+async function generateCloudWithProviders(options) {
+  if (localModel) return localModel({ request:options.request });
   if (!ai) {
-    if (groqFallback) {
-      console.warn("[ASTRO AI] Gemini is not configured; using Groq.");
-      try { return await groqFallback({ request }); }
-      catch (error) {
-        if (localModel) {
-          console.warn("[ASTRO AI] Groq unavailable; switching to the local model.");
-          return localModel({ request });
-        }
-        throw error;
-      }
-    }
-    if (localModel) {
-      console.warn("[ASTRO AI] No cloud provider configured; using the local model.");
-      return localModel({ request });
-    }
-    throw new Error("No AI provider is configured. Configure ASTRO_LOCAL_MODEL_ENABLED=true, Gemini, or Groq.");
+    if (groqFallback) return groqFallback({ request:options.request });
+    throw new Error("API fallback is enabled, but no Gemini or Groq credentials are configured.");
   }
-
   return generateWithProviderFallback({
     ...options,
-    fallbackProvider: async ({ request: fallbackRequest, error }) => {
-      if (groqFallback) {
-        try {
-          console.warn("[ASTRO AI] Gemini unavailable; trying Groq.");
-          return await groqFallback({ request: fallbackRequest });
-        } catch (groqError) {
-          if (!localModel) throw groqError;
-          console.warn("[ASTRO AI] Groq unavailable; switching to the local model.");
-          return localModel({ request: fallbackRequest });
-        }
-      }
-      if (localModel) {
-        console.warn("[ASTRO AI] Gemini unavailable; switching to the local model.");
-        return localModel({ request: fallbackRequest });
-      }
+    fallbackProvider: async ({ request, error }) => {
+      if (groqFallback) return groqFallback({ request });
       throw error;
     }
   });
+}
+
+async function generateWithProviders(options) {
+  const local = await hybridCore.generate({ request:options.request, userText:options.userText, message:options.message });
+  if (!local.needsFallback || !apiFallbackEnabled) return local;
+  console.info("[ASTRO AI] Local hybrid core requested fallback; using manually enabled provider.");
+  return generateCloudWithProviders(options);
 }
 
 const generateAiResponse = createAiRecoveryTracker({
@@ -1485,7 +1469,7 @@ async function askAstro(message, referencedMessage = null) {
     }]
   }] : [];
   const availableTools = [
-    ...(config.behavior.googleSearchEnabled ? [{ googleSearch: {} }] : []),
+    ...(apiFallbackEnabled && config.behavior.googleSearchEnabled ? [{ googleSearch: {} }] : []),
     ...discordServerTools,
     ...ownerRepositoryTools
   ];
@@ -1497,8 +1481,7 @@ async function askAstro(message, referencedMessage = null) {
       ...(availableTools.length ? { tools: availableTools } : {})
     }
   };
-  if (!ai && !groqFallback && !localModel) throw new Error("No AI provider is configured. Set up the local model or configure Gemini/Groq.");
-  let generated = await generateAiResponse({    generateContent: params => ai.models.generateContent(params),
+  let generated = await generateAiResponse({\n    userText, message,\n    generateContent: params => ai.models.generateContent(params),
     primaryModel: config.gemini.model,
     fallbackModels: config.gemini.fallbackModels,
     request: geminiRequest,

@@ -21,7 +21,7 @@ export default {
     apiKey: "PUT_GROQ_API_KEY_HERE",
     model: "openai/gpt-oss-120b"
   },
-  localModel: {
+  apiFallback: {\n    // Set true here or in config.local.js to opt in to Gemini/Groq fallback.\n    enabled: false\n  },\n  localModel: {
     enabled: false,
     baseUrl: "http://127.0.0.1:8080/v1",
     model: "astro-local",

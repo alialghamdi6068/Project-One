@@ -1,9 +1,9 @@
 import config from "../config.js";
 
-const VERSION = 5;
+const VERSION = 6;
 const DEFAULT_INPUTS = 4096;
 const DEFAULT_CELLS = 96;
-const DEFAULT_MAX_CELLS = 256;
+const DEFAULT_MAX_CELLS = 10000;
 const DEFAULT_MAX_MEMORIES = 12000;
 const DEFAULT_GROWTH_EVERY = 100;
 const DEFAULT_GROWTH_BATCH = 8;
@@ -16,7 +16,7 @@ function clampInteger(value, fallback, min, max) {
 }
 
 function normalizeOptions(options = {}) {
-  const maxCells = clampInteger(options.maxCells, DEFAULT_MAX_CELLS, 8, 256);
+  const maxCells = clampInteger(options.maxCells, DEFAULT_MAX_CELLS, 8, 10000);
   return {
     inputs: clampInteger(options.inputs, DEFAULT_INPUTS, 256, 8192),
     cells: clampInteger(options.cells, DEFAULT_CELLS, 8, maxCells),
