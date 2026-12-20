@@ -41,7 +41,7 @@ export default {
     enabled: true,
     status: "dnd",
     type: "Watching",
-    text: "ASTRO • AI Assistant"
+    text: "W morg hosting"
   },
   neuralNetwork: {
     cells: 1024,
