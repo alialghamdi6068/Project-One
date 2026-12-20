@@ -1,5 +1,6 @@
 import { planTask, formatTaskPlan } from "./task-planner.js";
 import { correctArabicSpelling } from "./language-understanding.js";
+import { analyzeThought, rankKnowledgeCandidates, chooseCognitiveStrategy } from "./brain.js";
 
 function clean(value, max = 3000) {
   return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -64,6 +65,7 @@ export function createHybridCore({
       const original = clean(userText || requestText(request), 3000);
       if (!original) return { response: { text: "وش حاب نتكلم عنه؟", functionCalls: [] }, provider: "ASTRO Hybrid", needsFallback: false };
       const reading = correctArabicSpelling(original);
+      const thought = analyzeThought(reading.corrected, history);
       const query = reading.corrected;
       const greeting = socialReply(query);
       if (greeting) return { response: { text: greeting, functionCalls: [] }, provider: "ASTRO Hybrid", needsFallback: false };
@@ -86,17 +88,19 @@ export function createHybridCore({
 
       const followUp = isFollowUp(query);
       const previous = recentUserText(history);
-      const retrievalQuery = followUp && previous ? clean(previous + " " + query, 1800) : query;
+      const retrievalQuery = thought.contextText ? clean(thought.contextText, 1800) : (followUp && previous ? clean(previous + " " + query, 1800) : query);
       const source = message?.author?.id === "1293157778030071920" ? "owner" : "curriculum";
-      const matches = recall(retrievalQuery, 5, source) ?? [];
-      const best = matches[0];
-      const answer = best && Number(best.score) >= 0.30 ? rememberedAnswer(best.text) : "";
+      const matches = recall(retrievalQuery, 8, source) ?? [];
+      const rankedMatches = rankKnowledgeCandidates(retrievalQuery, matches);
+      const strategy = chooseCognitiveStrategy(thought, rankedMatches);
+      const best = strategy === "retrieve" ? rankedMatches[0] : null;
+      const answer = best ? rememberedAnswer(best.text) : "";
       if (answer) {
         return {
           response: { text: answer, functionCalls: [] },
           provider: "ASTRO Local Memory",
           needsFallback: false,
-          diagnostics: { normalized: reading.corrections.length > 0, corrections: reading.corrections.length, usedConversationContext: followUp && Boolean(previous) }
+          diagnostics: { normalized: reading.corrections.length > 0, corrections: reading.corrections.length, usedConversationContext: followUp && Boolean(previous), intent: thought.intent, strategy, relevance: best.brainScore }
         };
       }
 
@@ -109,7 +113,7 @@ export function createHybridCore({
               response: { text: generated.text.trim(), functionCalls: [] },
               provider: generated.provider || "ASTRO Local Language Model",
               needsFallback: false,
-              diagnostics: { confidence: generated.confidence, matchedOrder: generated.matchedOrder }
+              diagnostics: { confidence: generated.confidence, matchedOrder: generated.matchedOrder, intent: thought.intent, strategy }
             };
           }
         } catch (error) {
@@ -132,7 +136,7 @@ export function createHybridCore({
         },
         provider: "ASTRO Hybrid",
         needsFallback: true,
-        diagnostics: { cells: stats.cells, curriculumExamples: stats.curriculumExamples, normalized: reading.corrections.length > 0, corrections: reading.corrections, usedConversationContext: followUp && Boolean(previous) }
+        diagnostics: { cells: stats.cells, curriculumExamples: stats.curriculumExamples, normalized: reading.corrections.length > 0, corrections: reading.corrections, usedConversationContext: followUp && Boolean(previous), intent: thought.intent, strategy }
       };
     }
   };
