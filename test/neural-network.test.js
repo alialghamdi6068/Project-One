@@ -100,7 +100,7 @@ test("language and programming curriculum trains once and is queryable for every
   assert.match(context, /Curriculum example/);
 });
 
-test("version 6 migration removes synthetic classifier memories and preserves owner memories", () => {
+test("version 6 migration rebuilds curriculum memories and preserves owner memories", () => {
   let ownerState = createNeuralState({ cells: 8, maxCells: 16, inputs: 256 });
   ownerState = learnNeuralMemory(ownerState, { input: "my preference", output: "keep replies short", source: "owner", id: "owner-01" });
   const legacy = createNeuralState({ cells: 8, maxCells: 16, inputs: 256 });
