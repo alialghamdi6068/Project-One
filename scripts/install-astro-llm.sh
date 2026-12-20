@@ -18,7 +18,18 @@ if [ ! -x .venv/bin/python ]; then
 fi
 
 if [ ! -f .venv/.astro-llm-requirements ] || ! cmp -s requirements-astro-llm.txt .venv/.astro-llm-requirements; then
+  # Keep the CPU-only PyTorch wheel source explicit.
   .venv/bin/python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch>=2.3.0'
-  .venv/bin/python -m pip install --no-cache-dir 'fastapi>=0.115.0' 'uvicorn[standard]>=0.30.0' 'numpy>=1.26.4'
+  # Install the remaining runtime, tokenizer, dataset, and monitoring packages.
+  .venv/bin/python -m pip install --no-cache-dir \
+    'fastapi>=0.115.0' \
+    'uvicorn[standard]>=0.30.0' \
+    'numpy>=1.26.4' \
+    'tokenizers>=0.20.0' \
+    'datasets>=3.0.0' \
+    'sentencepiece>=0.2.0' \
+    'safetensors>=0.4.5' \
+    'psutil>=6.0.0' \
+    'orjson>=3.10.7'
   cp requirements-astro-llm.txt .venv/.astro-llm-requirements
 fi
