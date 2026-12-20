@@ -1284,7 +1284,7 @@ async function askAstro(message, referencedMessage = null) {
   const history = Array.isArray(conversations[key])
     ? conversations[key].filter(item =>
         item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string"
-      ).slice(-Math.max(2, Math.min(60, Number(config.behavior.maxHistoryMessages) || 12)) * 2)
+      ).slice(-Math.max(2, Math.min(60, Number(config.behavior.maxHistoryMessages) || 20)) * 2)
     : [];
   const userText = (message.content || (message.attachments.size ? "Please inspect the attached file(s) or image(s)." : "")).replace(/<@!?\d+>/g, "").trim().slice(0, 2500);
 
@@ -1299,7 +1299,7 @@ async function askAstro(message, referencedMessage = null) {
     const confirmation = result.duplicate
       ? "المعلومة محفوظة عندي من قبل، وحدّثت تاريخها."
       : "حفظت المعلومة في ذاكرتي طويلة المدى، وبسترجعها إذا صار لها علاقة بكلامنا.";
-    conversations[key] = [...history, { role: "user", text: userText.slice(0, 2500) }, { role: "assistant", text: confirmation }].slice(-Math.max(2, Math.min(30, Number(config.behavior.maxHistoryMessages) || 12)) * 2);
+    conversations[key] = [...history, { role: "user", text: userText.slice(0, 2500) }, { role: "assistant", text: confirmation }].slice(-Math.max(2, Math.min(30, Number(config.behavior.maxHistoryMessages) || 20)) * 2);
     saveJson(dataFiles.conversations, conversations);
     return confirmation;
   }
@@ -1616,7 +1616,7 @@ async function askAstro(message, referencedMessage = null) {
     saveJson(dataFiles.neural, neuralState);
   }
 
-  const maxMessages = Math.max(2, Math.min(30, Number(config.behavior.maxHistoryMessages) || 12));
+  const maxMessages = Math.max(2, Math.min(30, Number(config.behavior.maxHistoryMessages) || 20));
   conversations[key] = [
     ...history,
     { role: "user", text: userText.slice(0, 2500) },
