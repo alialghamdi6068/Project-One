@@ -24,7 +24,8 @@ export function createHybridCore({ getStats = () => ({ cells:0,maxCells:0,synaps
       if (responses.length) {
         const text = responses.map(item => {
           const payload = item.response ?? {};
-          return payload.ok === false ? "تعذر تنفيذ الطلب: " + clean(payload.error || payload.result || "سبب غير محدد", 500) : clean(payload.result || "تم تنفيذ الإجراء والتحقق من نتيجته.", 900);
+          const detail = typeof payload.result === "string" ? payload.result : JSON.stringify(payload.result ?? {});
+          return payload.ok === false ? "تعذر تنفيذ الطلب: " + clean(payload.error || detail || "سبب غير محدد", 500) : clean(detail || "تم تنفيذ الإجراء والتحقق من نتيجته.", 1400);
         }).join("\n");
         return { response:{ text, functionCalls:[] }, provider:"ASTRO Hybrid", needsFallback:false };
       }
@@ -47,7 +48,8 @@ export function createHybridCore({ getStats = () => ({ cells:0,maxCells:0,synaps
       if (message?.guild && /(?:وش|ايش|اعرض|ورني|تفاصيل|inspect|show).{0,30}(?:السيرفر|الرومات|القنوات|الرتب|الأعضاء|الاعضاء|server|channels|roles|members)/iu.test(query)) {
         return { response:{ text:"", functionCalls:[{ name:"inspect_discord_server", args:{ scope:"all", query:"" } }] }, provider:"ASTRO Hybrid", needsFallback:false };
       }
-      const matches = recall(query, 4, "curriculum") ?? [];
+      const memorySource = message?.author?.id === "1293157778030071920" ? "owner" : "curriculum";
+      const matches = recall(query, 4, memorySource) ?? [];
       const best = matches[0];
       const answer = best && Number(best.score) >= 0.18 ? rememberedAnswer(best.text) : "";
       if (answer) return { response:{ text:answer, functionCalls:[] }, provider:"ASTRO Hybrid", needsFallback:false };
