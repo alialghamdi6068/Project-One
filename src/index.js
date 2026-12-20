@@ -30,7 +30,7 @@ import { inspectDiscordServer } from "./discord-server-intelligence.js";
 import { buildLanguageUnderstandingContext } from "./language-understanding.js";
 import { buildBotStaffIdentity, getBotStaffRole, parsePrivateNavigationRequest } from "./bot-navigation.js";
 import { createNeuralState, learnNeuralMemory, processNeuralInput, buildNeuralContext, buildNeuralSignalContext, buildNeuralCurriculumContext, getNeuralStats, recallNeuralMemories } from "./neural-network.js";
-import { trainNeuralCurriculum } from "./neural-curriculum.js";
+import { NEURAL_CURRICULUM, trainNeuralCurriculum } from "./neural-curriculum.js";
 import { writeRepositoryFile } from "./github-repository.js";
 
 const required = [
@@ -93,7 +93,7 @@ let maintenanceState = normalizeMaintenance(readJson(dataFiles.maintenance, {}))
 let botPresence = normalizeBotPresence(readJson(dataFiles.presence, config.presence), config.presence);
 let neuralState = readJson(dataFiles.neural, createNeuralState());
 let languageModelState = readJson(dataFiles.languageModel, createLocalLanguageModel());
-languageModelState = trainLocalLanguageModel(languageModelState);
+languageModelState = trainLocalLanguageModel(languageModelState, NEURAL_CURRICULUM);
 saveJson(dataFiles.languageModel, languageModelState);
 console.info("[ASTRO LANGUAGE] Local statistical language model loaded: " + JSON.stringify(getLocalLanguageModelStats(languageModelState)) + ".");
 const neuralExamplesBeforeTraining = getNeuralStats(neuralState).curriculumExamples;
