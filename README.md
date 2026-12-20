@@ -82,7 +82,7 @@ Server blacklist does not delete channels, roles, or member data. ASTRO leaves t
 - Start the model API: set ASTRO_LLM_CHECKPOINT to the checkpoint path, optionally set ASTRO_LLM_API_KEY, then run python -m astro_llm.server.
 - The API returns HTTP 503 until a trained checkpoint exists. Random initialization is never presented as a working trained model.
 - No training corpus, pretrained weights, or billion-example dataset is included. Model quality depends on the actual licensed tokens, training compute, and evaluation. A GPU host is required for meaningful scaling.
-- The first release is a research prototype: byte-level sequences are long, inference has no KV cache yet, and tool calling is not implemented inside the model. Discord server actions remain permission-checked in the bot layer.
+- The first release is a research prototype: byte-level sequences are long and inference has no KV cache yet. The API accepts function schemas and can parse constrained JSON tool calls, but the model must learn that format from training examples. Discord server actions remain permission-checked in the bot layer.
 - Do not train on private Discord conversations or personal data without informed consent. Keep held-out evaluation data separate from training data.
 - Repository confidentiality and owner authorization remain enforced by the Discord bot's existing owner-ID checks. The model API key must be stored as a private host environment variable, never committed.
 - The local sparse neural memory and existing curriculum are separate memory/training aids; they are not the Astro generative model and do not count as LLM training.
