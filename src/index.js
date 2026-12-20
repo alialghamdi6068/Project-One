@@ -1260,6 +1260,24 @@ async function askAstro(message, referencedMessage = null) {
       ).slice(-Math.max(2, Math.min(60, Number(config.behavior.maxHistoryMessages) || 12)) * 2)
     : [];
   const userText = (message.content || (message.attachments.size ? "Please inspect the attached file(s) or image(s)." : "")).replace(/<@!?\d+>/g, "").trim().slice(0, 2500);
+
+  // Deterministically complete a role-creation flow when the user answers ASTRO's
+  // explicit "what should the role be called?" clarification. This prevents the
+  // model from restarting the same question loop on the next turn.
+  const previousAssistantMessage = history.at(-1)?.role === "assistant" ? history.at(-1).text : "";
+  const previousUserMessage = [...history].reverse().find(item => item.role === "user")?.text ?? "";
+  const assistantAskedForRoleName = /(?:اسم.{0,24}رتب|رتب.{0,24}اسم|وش.{0,24}رتب|what.{0,48}role.{0,48}name|name.{0,48}role)/i.test(previousAssistantMessage);
+  const previousRequestWasRoleCreation = /(?:رتب|role)/i.test(previousUserMessage) &&
+    /(?:سو|سوي|انش|أنش|ابي|أبي|ابغى|أبغى|احتاج|أحتاج|create|make|add)/i.test(previousUserMessage);
+  if (message.guild && assistantAskedForRoleName && previousRequestWasRoleCreation && userText) {
+    const roleNameMatch = userText.match(/^(?:اسمها|اسم الرتبة|سمها|خل اسمها|خله اسمها)\s*[:：-]?\s*(.+)$/i);
+    const roleName = (roleNameMatch?.[1] ?? userText).trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").slice(0, 100);
+    if (roleName) {
+      const roleCreationResult = await handleConversationalModeration(message, { action: "roleCreate", name: roleName });
+      if (roleCreationResult !== false) return String(roleCreationResult);
+    }
+  }
+
   const languageUnderstandingContext = buildLanguageUnderstandingContext(userText);
   const senderUser = await client.users.fetch(message.author.id).catch(() => message.author);
   const senderMember = message.guildId ? await message.guild.members.fetch(message.author.id).catch(() => message.member) : null;
