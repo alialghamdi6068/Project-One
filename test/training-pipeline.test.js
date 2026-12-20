@@ -6,6 +6,7 @@ test("training validator accepts useful stable examples and rejects malformed re
   assert.equal(inspectTrainingExample(example("one")).accepted, true);
   assert.equal(inspectTrainingExample({ ...example(""), id: "" }).reason, "missing-id");
   assert.equal(inspectTrainingExample({ ...example("two"), output: "x" }).reason, "low-information");
+  assert.equal(inspectTrainingExample({ ...example("empty"), input: " " }).reason, "low-information");
   assert.equal(inspectTrainingExample({ ...example("three"), output: example("three").input }).reason, "echo-pair");
 });
 test("training batches are bounded and duplicate IDs and prompts are skipped", () => {
