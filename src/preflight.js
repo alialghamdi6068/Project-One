@@ -11,25 +11,42 @@ function add(severity, file, message, line = null) {
   issues.push({ severity, file, message, line });
 }
 
-function resolveRelativeImports(source, absolute, relative) {
-  const patterns = [
-    /\bfrom\s*["'](\.{1,2}\/[^"']+)["']/g,
-    /\bimport\s*["'](\.{1,2}\/[^"']+)["']/g,
-    /\bimport\s*\(\s*["'](\.{1,2}\/[^"']+)["']/g,
-    /\brequire\s*\(\s*["'](\.{1,2}\/[^"']+)["']/g
-  ];
-  for (const pattern of patterns) {
-    for (const match of source.matchAll(pattern)) {
-      if (["./config.local.js", "../config.local.js"].includes(match[1]) && !fs.existsSync(path.resolve(path.dirname(absolute), match[1]))) continue;
-      const target = path.resolve(path.dirname(absolute), match[1]);
-      const candidates = [target, target + ".js", target + ".mjs", target + ".cjs", target + ".json", path.join(target, "index.js")];
-      if (!candidates.some(candidate => fs.existsSync(candidate))) {
-        add("error", relative, "Unresolved relative import: " + match[1]);
-      }
+function resolveRelativeImports(ast, absolute, relative) {
+  const imports = [];
+  const visit = node => {
+    if (!node || typeof node !== "object") return;
+    if ((node.type === "ImportDeclaration" ||
+         node.type === "ExportNamedDeclaration" ||
+         node.type === "ExportAllDeclaration") &&
+        node.source?.type === "StringLiteral") {
+      imports.push(node.source.value);
+    } else if (node.type === "ImportExpression" && node.source?.type === "StringLiteral") {
+      imports.push(node.source.value);
+    } else if (node.type === "CallExpression" &&
+        (node.callee?.type === "Import" ||
+         (node.callee?.type === "Identifier" && node.callee.name === "require")) &&
+        node.arguments?.[0]?.type === "StringLiteral") {
+      imports.push(node.arguments[0].value);
+    }
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) value.forEach(visit);
+      else if (value && typeof value === "object") visit(value);
+    }
+  };
+  visit(ast);
+
+  for (const specifier of imports) {
+    if (!specifier.startsWith("./") && !specifier.startsWith("../")) continue;
+    if (["./config.local.js", "../config.local.js"].includes(specifier) &&
+        !fs.existsSync(path.resolve(path.dirname(absolute), specifier))) continue;
+    const target = path.resolve(path.dirname(absolute), specifier);
+    const candidates = [target, target + ".js", target + ".mjs", target + ".cjs",
+      target + ".json", path.join(target, "index.js")];
+    if (!candidates.some(candidate => fs.existsSync(candidate))) {
+      add("error", relative, "Unresolved relative import: " + specifier);
     }
   }
 }
-
 function scanDirectory(directory, root) {
   let entries = [];
   try { entries = fs.readdirSync(directory, { withFileTypes: true }); }
@@ -48,8 +65,8 @@ function scanDirectory(directory, root) {
     const relative = path.relative(root, absolute).replace(/\\/g, "/");
     try {
       const source = fs.readFileSync(absolute, "utf8");
-      parse(source, { sourceType: "unambiguous", plugins: ["jsx"] });
-      resolveRelativeImports(source, absolute, relative);
+      const ast = parse(source, { sourceType: "unambiguous", plugins: ["jsx"] });
+      resolveRelativeImports(ast, absolute, relative);
     } catch (error) {
       add("error", relative, "JavaScript syntax error: " + String(error.message || error).split("\n")[0], error.loc?.line ?? null);
     }
