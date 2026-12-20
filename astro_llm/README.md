@@ -39,7 +39,7 @@ Start with a small experiment to validate data and hardware. Increasing layers, 
     export ASTRO_LLM_API_KEY='replace-with-a-long-random-secret'
     python -m astro_llm.server
 
-Windows PowerShell uses $env:ASTRO_LLM_CHECKPOINT and $env:ASTRO_LLM_API_KEY.
+Windows PowerShell uses $env:ASTRO_LLM_CHECKPOINT and $env:ASTRO_LLM_API_KEY. The server binds to localhost by default; a non-local bind is refused unless ASTRO_LLM_API_KEY is configured.
 
 - Health: GET /health
 - Models: GET /v1/models
