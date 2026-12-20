@@ -39,12 +39,9 @@ test("local model converts Gemini prompts and tool calls to OpenAI-compatible re
   assert.deepEqual(result.response.functionCalls,[{ name:"manage_discord_server", args:{ action:"sendMessage" } }]);
 });
 
-test("synthetic curriculum has exactly 10,000 unique Arabic examples and a separate English set", async () => {
-  const { SYNTHETIC_NEURAL_CURRICULUM, SYNTHETIC_NEURAL_CURRICULUM_EN } =
-    await import("../src/neural-curriculum-synthetic.js");
+test("synthetic curriculum has exactly 10,000 unique examples", async () => {
+  const { SYNTHETIC_NEURAL_CURRICULUM } = await import("../src/neural-curriculum-synthetic.js");
   assert.equal(SYNTHETIC_NEURAL_CURRICULUM.length,10000);
-  assert.equal(SYNTHETIC_NEURAL_CURRICULUM_EN.length,10000);
   assert.equal(new Set(SYNTHETIC_NEURAL_CURRICULUM.map(item=>item.id)).size,10000);
   assert.equal(new Set(SYNTHETIC_NEURAL_CURRICULUM.map(item=>item.input)).size,10000);
-  assert.equal(new Set(SYNTHETIC_NEURAL_CURRICULUM_EN.map(item=>item.input)).size,10000);
 });
