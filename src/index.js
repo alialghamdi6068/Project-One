@@ -318,15 +318,23 @@ async function generateWithProviders(options) {
       return await generateCloudWithProviders(options);
     } catch (error) {
       reportOwnerError("Cloud AI provider failed", error);
-      if (!localModel) {
-        const local = await hybridCore.generate({
-          request: options.request,
-          userText: options.userText,
-          message: options.message,
-          history: options.history
-        });
-        if (local?.response?.text || !local.needsFallback) return local;
+      if (localModel) {
+        try {
+          const generated = await localModel(options);
+          return { ...generated, needsFallback: false };
+        } catch (localError) {
+          reportOwnerError("Local GGUF model failed", localError);
+        }
       }
+      // Do not fall back to the template/statistical responder when cloud AI
+      // is enabled: that was the source of repetitive, non-conversational text.
+      return {
+        response: {
+          text: "نموذج ASTRO السحابي غير متاح حاليًا. تأكد من مفتاح Gemini وإعداد apiFallback.enabled ثم أعد المحاولة."
+        },
+        provider: "AI unavailable",
+        needsFallback: true
+      };
     }
   }
 
