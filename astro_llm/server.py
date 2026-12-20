@@ -13,7 +13,7 @@ TOKEN = AstroTokenizer()
 MODEL = None
 DEVICE = "cpu"
 HOST = os.getenv("ASTRO_LLM_HOST", "127.0.0.1")
-CHECKPOINT = Path(os.getenv("ASTRO_LLM_CHECKPOINT", "checkpoints/astro-small.pt"))
+CHECKPOINT = Path(os.getenv("ASTRO_LLM_CHECKPOINT", "checkpoints/astro-sft.pt"))
 API_KEY = os.getenv("ASTRO_LLM_API_KEY", "").strip()
 
 def load_model():
@@ -23,7 +23,7 @@ def load_model():
         return False
     DEVICE = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
     payload = torch.load(CHECKPOINT, map_location="cpu", weights_only=False)
-    if payload.get("format") != "astro-llm-v1":
+    if payload.get("format") not in {"astro-llm-v1", "astro-sft-v1"}:
         raise RuntimeError("Unsupported Astro checkpoint format")
     model = AstroDecoder(AstroConfig(**payload["config"]))
     model.load_state_dict(payload["model"])
