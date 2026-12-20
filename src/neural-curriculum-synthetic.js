@@ -24,18 +24,7 @@ const QUESTION_FRAMES = [
   "أحتاج توجيه بخصوص {topic}. السبب: {issue}.",
   "خلنا نحل موضوع {topic} مع مراعاة أن {issue}."
 ];
-const EN_QUESTION_FRAMES = [
-  "How should I handle {topic} when {issue}?",
-  "Give me a practical approach to {topic}; {issue}.",
-  "Help me troubleshoot {topic}. The problem is that {issue}.",
-  "Review {topic} and account for this constraint: {issue}.",
-  "What is a safe workflow for {topic} if {issue}?",
-  "I need clear steps for {topic}, because {issue}.",
-  "Explain how to improve {topic} while {issue}.",
-  "What should I verify first in {topic} when {issue}?",
-  "Suggest a maintainable solution for {topic}; note that {issue}.",
-  "Let's solve {topic} without ignoring that {issue}."
-];
+
 function render(template, topic, issue) {
   return template.replaceAll("{topic}", topic).replaceAll("{issue}", issue);
 }
@@ -53,20 +42,6 @@ export const SYNTHETIC_NEURAL_CURRICULUM = DOMAINS.flatMap(domain =>
             ". التوجيه: " + domain.guidance
         };
       })
-    )
-  )
-);
-export const SYNTHETIC_NEURAL_CURRICULUM_EN = DOMAINS.flatMap(domain =>
-  domain.topics.flatMap((topic, topicIndex) =>
-    domain.issues.flatMap((issue, issueIndex) =>
-      EN_QUESTION_FRAMES.map((frame, variant) => ({
-        id: "synthetic-en-" + domain.key + "-" + String(topicIndex + 1).padStart(2, "0") +
-          "-" + String(issueIndex + 1).padStart(2, "0") + "-" + String(variant + 1).padStart(2, "0"),
-        category: domain.key,
-        input: render(frame, topic, issue),
-        output: "Domain: " + domain.key + ". Topic: " + topic + ". Constraint: " + issue +
-          ". Guidance: " + domain.guidance
-      }))
     )
   )
 );
