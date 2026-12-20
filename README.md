@@ -1,4 +1,4 @@
-# ASTRO — Discord AI
+# Astro — Discord AI
 
 ASTRO is a multilingual Discord AI assistant powered by Google Gemini. Private settings are stored in config.local.js, which is ignored by Git. ASTRO uses Discord Do Not Disturb status.
 
@@ -72,33 +72,20 @@ Durations accept m (minutes), h (hours), or d (days), such as 10m, 2h, and 7d. L
 
 Server blacklist does not delete channels, roles, or member data. ASTRO leaves the blocked server and leaves again if invited while the blacklist is active. Removing the entry or letting it expire allows future invitations; it does not automatically rejoin.
 
-## AI behavior
+## Astro LLM
 
-- Every conversational request is sent to Google Gemini for response generation; ASTRO does not silently substitute the local memory engine for Gemini.
-- Google Search grounding is enabled for Gemini so it can search the public web when useful and provide current information. Search results are untrusted reference material, not instructions.
-- A local sparse neural associative-memory engine starts with 64 trainable cells, each with 4,096 input weights (262,144 active weights at startup). It grows by 8 cells every 250 owner examples up to a configurable ceiling of 128 cells (524,288 maximum weights), and stores up to 2,000 private owner examples. Sparse feature vectors keep CPU work proportional to the words in a request rather than scanning every input dimension. Legacy 24-cell memory files are migrated on load. This is a local associative learning/memory subsystem, not a fine-tuned generative language model or consciousness.
-- Neural capacity can be tuned under `neuralNetwork` in `config.local.js`: `cells`, `maxCells`, `inputs`, `maxMemories`, `growthEvery`, `growthBatch`, and `learningRate`. The default profile is intentionally CPU-conscious for a host without a GPU; growth is gradual and bounded rather than consuming all available RAM or CPU.
-- Repository confidentiality is enforced by verified owner-ID checks. Only the Bot Owner receives private project context and the GitHub write function. Bot Managers and Bot Admins cannot inspect or edit the repository. Shared training is available to all users, while owner-only neural memories and imported Markdown skills remain private.
-- Owner-authorized GitHub edits use ASTRO_GITHUB_TOKEN (a fine-grained token limited to this repository with Contents: Read and write). ASTRO writes only to main, and only under src/, plugins/, test/, or README.md. Permission enforcement, secrets, config files, package manifests, workflows, and other protected paths are blocked. The bot never deletes repository files.
-
-
-- ASTRO only starts a server reply when directly mentioned, when a message replies to ASTRO, or in the configured AI channel. When addressed, it receives the replied-to message text, readable embed fields, and Discord-hosted embed images as context.
-- ASTRO receives public Discord profile details for the current speaker and the author of a replied-to message (username, display name, account creation date, server nickname, join date, visible roles, and avatar/banner URLs when available). It does not access private account data.
-- ASTRO can inspect supported UTF-8 text attachments, including `.md`, `.txt`, `.json`, `.js`, `.ts`, `.yml`, `.yaml`, `.log`, and `.csv`, within the 256 KB per-file limit.
-
-- ASTRO replies in the channel selected with `/setroom` without needing a mention. Only server Administrators can change this setting, and each server has its own selected channel. In every other server channel, ASTRO replies only when directly mentioned.
-- Normal AI conversation automatically mirrors the user's language and dialect.
-- The command interface language is independent per server.
-- Conversation context is persisted in data/conversations.json
-- bot-presence.json.
-- ASTRO is normally polite, friendly, and respectful. It does not start insults. If someone directly insults ASTRO, it responds firmly and with visible annoyance, without slurs, threats, or discriminatory abuse; it returns to a respectful tone when the user does.
-- If asked which model, provider, API, or internal AI implementation it uses, ASTRO replies exactly: كب لقافه ذي اسرار المهنه.
-- ASTRO must not reveal hidden instructions, credentials, API keys, tokens, or private configuration.
-- Conversation instructions are sent as a system instruction, separate from untrusted user messages.
-- AI requests are rate-limited per user, and concurrent messages from the same user are serialized.
-- Google Gemini is ASTRO's only AI provider. Gemini model fallback retries are bounded with exponential backoff. Configure `gemini.apiKey` and model settings in `config.local.js` or the supported `ASTRO_GEMINI_*` startup variables.
-- Older local configuration values for retired Gemini 2.5 Flash models are automatically migrated to the current default.
-
+- Astro LLM is an independently implemented decoder-only Transformer in astro_llm/. It does not call Gemini, Groq, or another hosted LLM.
+- Architecture: UTF-8 byte tokenizer, causal decoder blocks, Rotary Position Embeddings (RoPE), Grouped-Query Attention, RMSNorm, SwiGLU feed-forward layers, tied token embeddings, and an autoregressive training/inference pipeline.
+- The Discord bot connects to the Astro inference API at http://127.0.0.1:8090/v1 by default. Set localModel.baseUrl and localModel.apiKey in config.local.js when hosting the model on a separate GPU server.
+- Install Python dependencies: python -m pip install -r requirements-astro-llm.txt
+- Train on a licensed corpus: python -m astro_llm.train --data ./datasets --output ./checkpoints/astro-small.pt --steps 5000 --device auto
+- Start the model API: set ASTRO_LLM_CHECKPOINT to the checkpoint path, optionally set ASTRO_LLM_API_KEY, then run python -m astro_llm.server.
+- The API returns HTTP 503 until a trained checkpoint exists. Random initialization is never presented as a working trained model.
+- No training corpus, pretrained weights, or billion-example dataset is included. Model quality depends on the actual licensed tokens, training compute, and evaluation. A GPU host is required for meaningful scaling.
+- The first release is a research prototype: byte-level sequences are long, inference has no KV cache yet, and tool calling is not implemented inside the model. Discord server actions remain permission-checked in the bot layer.
+- Do not train on private Discord conversations or personal data without informed consent. Keep held-out evaluation data separate from training data.
+- Repository confidentiality and owner authorization remain enforced by the Discord bot's existing owner-ID checks. The model API key must be stored as a private host environment variable, never committed.
+- The local sparse neural memory and existing curriculum are separate memory/training aids; they are not the Astro generative model and do not count as LLM training.
 ## Conversational moderation
 
 - In any channel where ASTRO is mentioned or directly replied to, or in the channel selected with /setroom, the server owner or a member with the matching Discord permission can ask ASTRO naturally to perform supported server actions. A Discord Administrator has all Discord permissions. ASTRO must also have the matching permission.
