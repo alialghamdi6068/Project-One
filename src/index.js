@@ -1290,7 +1290,7 @@ async function askAstro(message, referencedMessage = null) {
 
   const memoryRequest = owner(message.author.id) ? extractOwnerMemoryRequest(userText) : "";
   if (memoryRequest) {
-    if (/(?:password|passphrase|token|api[ _-]?key|secret|كلمة\\s*المرور|رمز\\s*التحقق|مفتاح\\s*سري)/iu.test(memoryRequest)) {
+    if (/(?:password|passphrase|token|api[ _-]?key|secret|كلمة\s*المرور|رمز\s*التحقق|مفتاح\s*سري)/iu.test(memoryRequest)) {
       return "ما أحفظ كلمات المرور أو مفاتيح الدخول أو رموز التحقق في الذاكرة.";
     }
     const result = rememberOwnerFact(ownerMemoryState, memoryRequest);
