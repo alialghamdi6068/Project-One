@@ -1,4 +1,4 @@
-const TOKEN_RE=/[\\p{L}\\p{N}_+#.-]{2,}/gu;
+const TOKEN_RE=/[\p{L}\p{N}_+#.-]{2,}/gu;
 const NEGATIONS=new Set(["لا","مو","مب","ماني","مابي","ما","بدون","ليس","never","not","no"]);
 const STOP=new Set(["وش","ايش","كيف","ليه","ليش","متى","وين","كم","هل","هذا","هذي","هاذا","اللي","على","من","في","عن","مع","ابي","ابغى","ممكن","please","what","how","when","where","why","the","and","for","you","are","is","can"]);
 
@@ -11,14 +11,13 @@ function unique(values){return [...new Set(values)];}
 export function analyzeThought(input, history=[]){
   const text=String(input??"").trim();
   const words=tokens(text);
-  const lower=text.toLocaleLowerCase();
   const intent=
-    /^(?:السلام عليكم|سلام|هلا|مرحبا|hi|hello|hey)\\b/iu.test(text)?"greeting":
+    /^(?:السلام عليكم|سلام|هلا|مرحبا|hi|hello|hey)\b/iu.test(text)?"greeting":
     /(?:ترجم|translate|ترجمة)/iu.test(text)?"translation":
     /(?:اكتب كود|برمج|كود|code|javascript|python|java|typescript|npm|github)/iu.test(text)?"programming":
     /(?:نفذ|سو|سوي|عدّل|عدل|احذف|انشئ|أنشئ|ارفع|اقفل|افتح)/iu.test(text)?"action":
-    /[؟?]|^(?:وش|ايش|كيف|ليه|ليش|متى|وين|كم|هل|what|how|why|when|where)\\b/iu.test(text)?"question":
-    /^(?:لا|مو|مب|قصدي|اقصد|أقصد|طيب|تمام|ايه|نفسه|غيره)\\b/iu.test(text)?"follow_up":"conversation";
+    /[؟?]|^(?:وش|ايش|كيف|ليه|ليش|متى|وين|كم|هل|what|how|why|when|where)\b/iu.test(text)?"question":
+    /^(?:لا|مو|مب|قصدي|اقصد|أقصد|طيب|تمام|ايه|نفسه|غيره)\b/iu.test(text)?"follow_up":"conversation";
   const previous=[...history].reverse().find(item=>item?.role==="user"&&typeof item.text==="string")?.text??"";
   const negations=words.filter(word=>NEGATIONS.has(word));
   return {
@@ -26,7 +25,7 @@ export function analyzeThought(input, history=[]){
     tokens:unique(words),
     negations,
     hasQuestionMark:/[؟?]/u.test(text),
-    hasCodeSignal:/\\b(?:function|const|let|class|import|async|await|def|print|npm|git)\\b/iu.test(text),
+    hasCodeSignal:/\b(?:function|const|let|class|import|async|await|def|print|npm|git)\b/iu.test(text),
     contextText:intent==="follow_up"&&previous?previous+" "+text:text,
     needsContext:intent==="follow_up"&&Boolean(previous)
   };
@@ -34,7 +33,7 @@ export function analyzeThought(input, history=[]){
 
 function requestText(candidate){
   const value=String(candidate?.text??"");
-  const match=value.match(/request:\\s*([\\s\\S]*?)\\s*\\|\\s*response:/i);
+  const match=value.match(/request:\s*([\s\S]*?)\s*\|\s*response:/i);
   return match?.[1]??value;
 }
 
