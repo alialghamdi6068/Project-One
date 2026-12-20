@@ -39,10 +39,10 @@ export function auditProject(root = process.cwd()) {
         const source = fs.readFileSync(absolute, "utf8");
         parse(source, { sourceType: "unambiguous", plugins: ["jsx"] });
         const importPatterns = [
-          /\\bfrom\\s*["'](\\.{1,2}\\/[^"']+)["']/g,
-          /\\bimport\\s*["'](\\.{1,2}\\/[^"']+)["']/g,
-          /\\bimport\\s*\\(\\s*["'](\\.{1,2}\\/[^"']+)["']/g,
-          /\\brequire\\s*\\(\\s*["'](\\.{1,2}\\/[^"']+)["']/g
+          /\bfrom\s*["'](\.{1,2}\/[^"']+)["']/g,
+          /\bimport\s*["'](\.{1,2}\/[^"']+)["']/g,
+          /\bimport\s*\(\s*["'](\.{1,2}\/[^"']+)["']/g,
+          /\brequire\s*\(\s*["'](\.{1,2}\/[^"']+)["']/g
         ];
         for (const pattern of importPatterns) {
           for (const match of source.matchAll(pattern)) {
@@ -74,7 +74,7 @@ export function auditProject(root = process.cwd()) {
       const absolute = path.join(directory, entry.name);
       if (entry.isDirectory()) inspectData(absolute);
       else if (entry.isFile() && entry.name.endsWith(".json")) {
-        const relative = path.relative(root, absolute).replace(/\\\\/g, "/");
+        const relative = path.relative(root, absolute).replace(/\\/g, "/");
         try { JSON.parse(fs.readFileSync(absolute, "utf8")); }
         catch (error) { add("error", relative, "Persistent JSON data is invalid; it was not modified: " + error.message); }
       }
