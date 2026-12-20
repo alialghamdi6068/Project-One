@@ -48,3 +48,10 @@ Built-in command names cannot be reused. Plugins that fail validation or throw d
 Plugins execute inside ASTRO's Node.js process with the same operating-system permissions as the bot. They are trusted code, not a sandbox. A plugin can access files, the network, and the process if its code chooses to do so. Install only code you wrote or have reviewed. ASTRO does not download plugins or install dependencies automatically. Never put bot tokens, API keys, or credentials in plugin files.
 
 A plugin must enforce the appropriate Bot Owner / Bot Manager / Bot Admin checks before offering privileged commands. The helper methods above are checks only; they do not grant Discord permissions or bypass Discord role hierarchy.
+
+## Built-in plugins
+
+- `self-diagnostics.js` — startup source/import/data audit and private owner error reports.
+- `runtime-monitor.js` — periodic CPU-load and memory-pressure alerts.
+- `data-backups.js` — JSON and saved-skill snapshots every 30 minutes, retaining the latest 10.
+- `code-runner.js` — owner-only `/code-run` using isolated Docker containers. See [CODE-RUNNER.md](../docs/CODE-RUNNER.md); run `npm run deploy` after adding the plugin command.
