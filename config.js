@@ -29,6 +29,9 @@ function applyEnvironmentConfig(config, env = process.env) {
     ASTRO_GROQ_API_KEY: ["groq", "apiKey"],
     ASTRO_GROQ_MODEL: ["groq", "model"],
     ASTRO_GITHUB_TOKEN: ["github", "token"],
+    ASTRO_LOCAL_MODEL_URL: ["localModel", "baseUrl"],
+    ASTRO_LOCAL_MODEL_NAME: ["localModel", "model"],
+    ASTRO_LOCAL_MODEL_API_KEY: ["localModel", "apiKey"],
     ASTRO_GEMINI_MODEL: ["gemini", "model"],
     ASTRO_PRESENCE_STATUS: ["presence", "status"],
     ASTRO_PRESENCE_TYPE: ["presence", "type"],
@@ -42,7 +45,8 @@ function applyEnvironmentConfig(config, env = process.env) {
 
   const booleanVariables = {
     ASTRO_PRESENCE_ENABLED: ["presence", "enabled"],
-    ASTRO_BEHAVIOR_OWNER_REPORTS: ["behavior", "ownerReports"]
+    ASTRO_BEHAVIOR_OWNER_REPORTS: ["behavior", "ownerReports"],
+    ASTRO_LOCAL_MODEL_ENABLED: ["localModel", "enabled"]
   };
   for (const [variable, [section, key]] of Object.entries(booleanVariables)) {
     const value = env[variable];
@@ -55,7 +59,10 @@ function applyEnvironmentConfig(config, env = process.env) {
   const numberVariables = {
     ASTRO_BEHAVIOR_MAX_HISTORY_MESSAGES: ["behavior", "maxHistoryMessages"],
     ASTRO_BEHAVIOR_AI_RATE_LIMIT_WINDOW_MS: ["behavior", "aiRateLimitWindowMs"],
-    ASTRO_BEHAVIOR_AI_RATE_LIMIT_MAX_REQUESTS: ["behavior", "aiRateLimitMaxRequests"]
+    ASTRO_BEHAVIOR_AI_RATE_LIMIT_MAX_REQUESTS: ["behavior", "aiRateLimitMaxRequests"],
+    ASTRO_LOCAL_MODEL_TIMEOUT_MS: ["localModel", "timeoutMs"],
+    ASTRO_LOCAL_MODEL_MAX_TOKENS: ["localModel", "maxTokens"],
+    ASTRO_LOCAL_MODEL_MAX_PROMPT_CHARS: ["localModel", "maxPromptChars"]
   };
   for (const [variable, [section, key]] of Object.entries(numberVariables)) {
     const value = env[variable];
