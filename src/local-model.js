@@ -83,7 +83,7 @@ export function createLocalModel({
     const contents = request?.contents ?? [];
     const messages = [];
     if (request?.config?.systemInstruction) {
-      messages.push({ role:"system", content:String(request.config.systemInstruction).slice(0, 18000) });
+      messages.push({ role:"system", content:String(request.config.systemInstruction).slice(0, 16000) + "\n\n[LOCAL MODEL LIMITATIONS] This provider is text-only. If an image was attached, state that it cannot be inspected by this local model; do not claim to have seen it." });
     }
     messages.push(...convertContents(contents));
     if (!messages.length) throw new Error("Local model received an empty prompt.");
