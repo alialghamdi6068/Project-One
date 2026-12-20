@@ -85,7 +85,7 @@ export default {
           ""
         ];
         if (config.localModel?.enabled === true) {
-          const baseUrl = String(config.localModel.baseUrl || "").trim().replace(/\\/+$/, "");
+          const baseUrl = String(config.localModel.baseUrl || "").trim().replace(/\/+$/, "");
           try {
             const headers = config.localModel.apiKey ? { authorization: "Bearer " + config.localModel.apiKey } : {};
             const response = await fetch(baseUrl + "/models", { headers, signal: AbortSignal.timeout(5000) });
