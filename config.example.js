@@ -26,16 +26,16 @@ export default {
     enabled: false
   },
   localModel: {
-    enabled: false,
+    enabled: true,
     // OpenAI-compatible local inference: Ollama (11434/v1), llama.cpp (8080/v1), or vLLM.
     // Keep disabled until the selected model server is installed and reachable.
     baseUrl: "http://127.0.0.1:11434/v1",
     model: "qwen3:8b",
     apiKey: "",
-    timeoutMs: 90000,
+    timeoutMs: 120000,
     maxTokens: 1024,
-    maxPromptChars: 24000,
-    temperature: 0.65
+    maxPromptChars: 18000,
+    temperature: 0.55
   },
   github: {
     token: "PUT_GITHUB_TOKEN_HERE"
