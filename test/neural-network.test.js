@@ -101,12 +101,14 @@ test("language and programming curriculum trains once and is queryable for every
 });
 
 test("version 6 migration removes synthetic classifier memories and preserves owner memories", () => {
+  let ownerState = createNeuralState({ cells: 8, maxCells: 16, inputs: 256 });
+  ownerState = learnNeuralMemory(ownerState, { input: "my preference", output: "keep replies short", source: "owner", id: "owner-01" });
   const legacy = createNeuralState({ cells: 8, maxCells: 16, inputs: 256 });
   legacy.version = 6;
   legacy.learnedExamples = 2;
   legacy.memories = [
     { vector: [[1, 1]], text: "Curriculum example — request: synthetic question | response: المجال: language", source: "curriculum", id: "synthetic-language-01" },
-    { vector: [[2, 1]], text: "Owner example — request: my preference | response: keep replies short", source: "owner", id: "owner-01" }
+    ownerState.memories[0]
   ];
   const stats = getNeuralStats(legacy);
   assert.equal(stats.curriculumExamples, 0);
