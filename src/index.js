@@ -1261,23 +1261,6 @@ async function askAstro(message, referencedMessage = null) {
     : [];
   const userText = (message.content || (message.attachments.size ? "Please inspect the attached file(s) or image(s)." : "")).replace(/<@!?\d+>/g, "").trim().slice(0, 2500);
 
-  // Deterministically complete a role-creation flow when the user answers ASTRO's
-  // explicit "what should the role be called?" clarification. This prevents the
-  // model from restarting the same question loop on the next turn.
-  const previousAssistantMessage = history.at(-1)?.role === "assistant" ? history.at(-1).text : "";
-  const previousUserMessage = [...history].reverse().find(item => item.role === "user")?.text ?? "";
-  const assistantAskedForRoleName = /(?:اسم.{0,24}رتب|رتب.{0,24}اسم|وش.{0,24}رتب|what.{0,48}role.{0,48}name|name.{0,48}role)/i.test(previousAssistantMessage);
-  const previousRequestWasRoleCreation = /(?:رتب|role)/i.test(previousUserMessage) &&
-    /(?:سو|سوي|انش|أنش|ابي|أبي|ابغى|أبغى|احتاج|أحتاج|create|make|add)/i.test(previousUserMessage);
-  if (message.guild && assistantAskedForRoleName && previousRequestWasRoleCreation && userText) {
-    const roleNameMatch = userText.match(/^(?:اسمها|اسم الرتبة|سمها|خل اسمها|خله اسمها)\s*[:：-]?\s*(.+)$/i);
-    const roleName = (roleNameMatch?.[1] ?? userText).trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").slice(0, 100);
-    if (roleName) {
-      const roleCreationResult = await handleConversationalModeration(message, { action: "roleCreate", name: roleName });
-      if (roleCreationResult !== false) return String(roleCreationResult);
-    }
-  }
-
   const languageUnderstandingContext = buildLanguageUnderstandingContext(userText);
   const senderUser = await client.users.fetch(message.author.id).catch(() => message.author);
   const senderMember = message.guildId ? await message.guild.members.fetch(message.author.id).catch(() => message.member) : null;
@@ -1339,7 +1322,7 @@ async function askAstro(message, referencedMessage = null) {
     "- You support these slash commands: /presence set|clear (ASTRO owner changes only the bot account activity and online status); /setroom (Administrator selects the AI channel); /language set (Administrator changes command-interface language); /servers (owner-only server list); /blacklist and /serverblacklist (authorized ASTRO bot staff manage blocked users/servers); /botmanager (owner manages bot managers); /botadmin (owner-only bot admin assignment); /train (Bot Owner or Bot Manager add, remove, and list training); /maintenance (Bot Owner or Bot Manager control maintenance); /skills (Bot Owner or Bot Manager manage trusted Markdown skills); /diagnostics (ASTRO owner receives a static project file audit by DM). /invite provides a Discord button for adding you to a server; it requests Administrator permissions. /servers is owner-only and generates a 24-hour invite for every joined server where ASTRO has Create Instant Invite permission. Bot Managers and Bot Admins are global ASTRO staff roles assigned by the owner; recognize their identity in every server and in DMs. Never promise a command option that is not actually available.",
     "- In a private DM with the verified owner, you can add a user to ASTRO’s blacklist with «حطه بلاك ليست @user», remove a user with «شيله من البلاك ليست @user», or show the list with «ورني البلاك ليست». These commands affect ASTRO user access only.",
     "- You can perform supported conversational moderation actions when the requester is the Discord server owner or has the matching Discord permission in that server. A Discord Administrator has all Discord permissions; ASTRO still checks its own permissions, role hierarchy, target validity, ASTRO’s Bot Owner is not automatically an administrator of every joined server.",
-    "- For server administration, reason from the user's natural-language request and use the manage_discord_server AI tool for supported actions. Do not require fixed command wording, and never claim an action was performed unless the tool confirms it. For role creation, reuse a role name already supplied anywhere in the current message or recent conversation and call manage_discord_server with action=roleCreate immediately. If no name has been supplied, ask only once: «وش اسم الرتبة؟». When the user answers that clarification in the next message, treat the answer as the role name and execute roleCreate immediately. Never ask again what the role is called, restart the clarification, or ask for color/permissions unless specifically requested. Never ask for information already supplied.",
+    "- Server control is AI-first and conversation-based, not command-based. Understand the user's intent from ordinary natural language, slang, typos, short replies, corrections, pronouns, and the full recent conversation. The AI itself must choose the correct Discord tool and arguments; do not rely on fixed phrases, keyword matching, regex command parsing, or hard-coded conversational flows. Treat a short reply as an answer to the last relevant clarification when context makes that clear. Maintain the active task across turns: remember what action the user asked for, which details are already known, and which single required detail is still missing. Ask only for that missing detail; once the user supplies it, continue the original action immediately using all previously supplied details. Never restart the task, repeat a question, or ask again for information already given. Do not ask for optional details the user did not request; use safe Discord defaults. If the user changes or cancels the task, follow the correction. Use manage_discord_server for supported real actions, and report success only after the tool confirms execution.",
     "- Supported AI-driven server actions include ban/unban/kick/timeout, message deletion and bulk cleanup, creating/deleting/renaming text, announcement, voice, stage, forum and category channels, channel topics/categories/NSFW/permission overwrites/locks/slowmode, server name/description and selected safety settings, creating/deleting/editing roles and role permissions, assigning/removing roles, nicknames, public threads, invite links, and voice mute/deafen/move/disconnect. Never delete a server or transfer its ownership.",
     "- You are not an unrestricted server administrator. You cannot promise to control every Discord setting, access private information, read messages in channels you cannot access, bypass Discord permissions, or guarantee an action without the required permissions and successful execution.",
     "- You keep conversation context separately for each user in each server (and separately for DMs). You may use knowledge/style entries added through /train. Do not claim perfect or unlimited memory.",
@@ -1412,7 +1395,7 @@ async function askAstro(message, referencedMessage = null) {
   const discordServerTools = message.guild ? [{
     functionDeclarations: [{
       name: "manage_discord_server",
-      description: "Execute a Discord server-management action requested by the user. Infer intent from natural language, dialect, spelling mistakes and conversation context. Use this tool only when the user clearly asks for an action. Resolve the correct target from explicit mentions, replied-to context, or unambiguous channel/role references. Never invent IDs. If the target or destructive intent is ambiguous, ask a short clarification instead of calling this tool. Never delete the server or transfer its ownership. Discord permissions and role hierarchy are independently checked by ASTRO before execution.",
+      description: "AI tool for carrying out Discord server-management actions from ordinary conversation. Infer the intended action and arguments from the user's current message plus recent conversation, including short follow-up answers and corrections. Reuse details already provided; do not ask again for known information. If one required detail is missing, the AI should ask one concise natural-language question, then continue the same task when the user answers. Never invent IDs. If target or destructive intent remains ambiguous, clarify first. Never delete the server or transfer its ownership. Discord permissions and role hierarchy are independently checked by ASTRO before execution.",
       parameters: {
         type: "OBJECT",
         properties: {
@@ -1421,7 +1404,7 @@ async function askAstro(message, referencedMessage = null) {
           roleId: { type: "STRING", description: "Discord role ID from a real role mention or verified context." },
           channelId: { type: "STRING", description: "Discord channel ID from a real channel mention or verified context. Omit only when the current channel is clearly the target." },
           messageId: { type: "STRING", description: "ID of the exact message being replied to, when deleting a replied-to message." },
-          name: { type: "STRING", description: "Required for roleCreate: exact role name supplied by the user. For other actions, new role, channel, or nickname name. Never omit for roleCreate when supplied in the current or recent conversation." },
+          name: { type: "STRING", description: "Name required by actions that create or rename a role, channel, or nickname. Infer it from the current and recent conversation; do not ask again if already provided." },
           channelType: { type: "STRING", enum: ["text","announcement","voice","stage","forum","category"] },
           topic: { type: "STRING", description: "Channel topic, up to 1024 characters." },
           description: { type: "STRING", description: "Server description." },
