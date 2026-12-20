@@ -113,7 +113,7 @@ const groqFallback = apiFallbackEnabled ? createGroqFallback({
   apiKey: config.groq?.apiKey,
   model: config.groq?.model || "llama-3.3-70b-versatile"
 }) : null;
-const localModel = apiFallbackEnabled && config.localModel?.enabled === true ? createLocalModel(config.localModel) : null;
+const localModel = config.localModel?.enabled === true ? createLocalModel(config.localModel) : null;
 const hybridCore = createHybridCore({
   getStats: () => getNeuralStats(neuralState),
   recall: (query, limit, source) => recallNeuralMemories(neuralState, query, limit, source),
@@ -304,8 +304,18 @@ async function generateCloudWithProviders(options) {
 
 async function generateWithProviders(options) {
   const local = await hybridCore.generate({ request:options.request, userText:options.userText, message:options.message });
-  if (!local.needsFallback || !apiFallbackEnabled) return local;
-  console.info("[ASTRO AI] Local hybrid core requested fallback; using manually enabled provider.");
+  if (!local.needsFallback) return local;
+  if (localModel) {
+    try {
+      const generated = await localModel(options);
+      return { ...generated, needsFallback: false };
+    } catch (error) {
+      reportOwnerError("Local GGUF model failed", error);
+      if (!apiFallbackEnabled) return local;
+    }
+  }
+  if (!apiFallbackEnabled) return local;
+  console.info("[ASTRO AI] Local model unavailable; using manually enabled cloud fallback.");
   return generateCloudWithProviders(options);
 }
 
