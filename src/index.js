@@ -1549,7 +1549,7 @@ async function askAstro(message, referencedMessage = null) {
   const answer = String(generatedText ?? "").trim() || "ما عندي رد الحين.";
 
   // The local neural memory is private to the verified owner and learns from owner-only examples.
-  if (owner(message.author.id)) {
+  if (owner(message.author.id) && !generated.needsFallback) {
     neuralState = learnNeuralMemory(neuralState, { input: userText, output: answer });
     saveJson(dataFiles.neural, neuralState);
   }
