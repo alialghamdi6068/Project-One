@@ -96,6 +96,52 @@ export async function inspectDiscordServer(guild, { scope = "all", query = "" } 
         .map(item => "- " + item.user.tag + " | id=" + item.user.id + " | reason=" + clean(item.reason, 180)));
     }
   }
+  if (wants("webhooks")) {
+    const hooks = await fetchResource("webhooks", () => guild.fetchWebhooks());
+    push("WEBHOOKS", hooks.unavailable ? hooks : [...hooks.values()].filter(item => matches(item.name + " " + item.id + " " + item.channel?.name)).map(item => "- " + clean(item.name) + " | id=" + item.id + " | channel=" + (item.channel?.name || item.channelId || "unknown") + " | creator=" + (item.owner?.tag || item.owner?.id || "unknown")));
+  }
+  if (wants("integrations")) {
+    const integrations = await fetchResource("integrations", () => guild.fetchIntegrations());
+    push("INTEGRATIONS", integrations.unavailable ? integrations : [...integrations.values()].filter(item => matches(item.name + " " + item.id + " " + item.type)).map(item => "- " + clean(item.name) + " | id=" + item.id + " | type=" + item.type + " | enabled=" + item.enabled + " | syncing=" + item.syncing));
+  }
+  if (wants("audit")) {
+    if (!guild.members.me?.permissions?.has(PermissionsBitField.Flags.ViewAuditLog)) sections.push("AUDIT LOG: unavailable (ASTRO lacks ViewAuditLog).");
+    else {
+      const audit = await fetchResource("audit", () => guild.fetchAuditLogs({ limit: 100 }));
+      push("RECENT AUDIT LOG", audit.unavailable ? audit : [...audit.entries.values()].filter(item => matches(item.executor?.tag + " " + item.target?.name + " " + item.reason)).map(item => "- action=" + item.action + " | executor=" + (item.executor?.tag || item.executorId) + " | target=" + (item.target?.name || item.targetId || "none") + " | reason=" + clean(item.reason, 180)));
+    }
+  }
+  if (wants("community")) {
+    const welcome = await fetchResource("welcome screen", () => guild.fetchWelcomeScreen());
+    if (welcome.unavailable) sections.push("WELCOME SCREEN: unavailable (" + welcome.error + ");");
+    else sections.push("WELCOME SCREEN: enabled=" + welcome.enabled + " | description=" + clean(welcome.description, 500) + " | channels=" + (welcome.welcomeChannels?.map(item => item.channel?.name + ": " + item.description).join("; ") || "none"));
+    const widget = await fetchResource("widget", () => guild.fetchWidget());
+    if (widget.unavailable) sections.push("SERVER WIDGET: unavailable (" + widget.error + ")");
+    else sections.push("SERVER WIDGET: enabled=" + widget.enabled + " | channel=" + (widget.channel?.name || "default"));
+    const onboarding = await fetchResource("onboarding", () => guild.fetchOnboarding());
+    if (onboarding.unavailable) sections.push("ONBOARDING: unavailable (" + onboarding.error + ")");
+    else sections.push("ONBOARDING: enabled=" + onboarding.enabled + " | mode=" + onboarding.mode + " | prompts=" + (onboarding.prompts?.map(item => item.title + " (" + item.options?.length + " options)").join("; ") || "none"));
+  }
+  if (wants("threads")) {
+    const channels = await fetchResource("channels for threads", () => guild.channels.fetch());
+    if (channels.unavailable) sections.push("THREADS: unavailable (" + channels.error + ")");
+    else {
+      const parents = [...channels.values()].filter(channel => channel?.threads?.fetchActive);
+      const results = await Promise.all(parents.map(channel => fetchResource("active threads", () => channel.threads.fetchActive())));
+      const threads = results.filter(result => !result.unavailable).flatMap(result => [...result.threads.values()]).filter(item => matches(item.name + " " + item.id));
+      push("ACTIVE THREADS", threads.map(item => "- " + item.name + " | id=" + item.id + " | parent=" + (item.parent?.name || item.parentId) + " | archived=" + item.archived + " | locked=" + item.locked));
+    }
+  }
+  if (wants("voice")) {
+    const states = [...guild.voiceStates.cache.values()].filter(item => item.channelId && matches(item.member?.displayName + " " + item.channel?.name));
+    push("VOICE STATES", states.map(item => "- " + (item.member?.user?.tag || item.id) + " | channel=" + (item.channel?.name || item.channelId) + " | serverMute=" + item.serverMute + " | serverDeaf=" + item.serverDeaf + " | streaming=" + item.streaming + " | video=" + item.selfVideo));
+    const stages = await fetchResource("stage instances", () => guild.stageInstances.fetch());
+    push("STAGE INSTANCES", stages.unavailable ? stages : [...stages.values()].filter(item => matches(item.topic + " " + item.id)).map(item => "- " + clean(item.topic) + " | id=" + item.id + " | channel=" + (item.channel?.name || item.channelId)));
+  }
+  if (wants("templates")) {
+    const templates = await fetchResource("templates", () => guild.fetchTemplates());
+    push("SERVER TEMPLATES", templates.unavailable ? templates : templates.filter(item => matches(item.name + " " + item.code)).map(item => "- " + clean(item.name) + " | code=" + item.code + " | usage=" + item.usageCount));
+  }
   if (wants("invites")) {
     const botCan = guild.members.me?.permissions?.has(PermissionsBitField.Flags.ManageGuild);
     if (!botCan) sections.push("INVITES: unavailable (ASTRO lacks ManageGuild).");
