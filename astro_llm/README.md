@@ -1,104 +1,60 @@
 # Astro LLM training guide
 
-This folder contains Astro's decoder-only Transformer, byte tokenizer, training loop, and inference API.
+This folder contains Astro's decoder-only Transformer, UTF-8 byte tokenizer, memory-bounded pretraining, supervised fine-tuning, and local inference API.
 
-## What training actually does
+## Run the complete local training pipeline
 
-The model starts with random weights. Training predicts the next UTF-8 byte from preceding bytes. The existing tokenizer has 259 IDs (3 special IDs plus 256 byte values); this is not a word vocabulary and it makes sequences much longer than modern subword tokenizers. A small run validates the pipeline, not assistant-quality intelligence.
-
-## 1. Prepare a lawful corpus
-
-Create a directory such as `datasets/` and add:
-- `.txt` and `.md` documents.
-- `.jsonl` records with `text` or `content`.
-- Instruction records with `instruction` + `output`, `prompt` + `completion`, or `input` + `output`.
-- Conversation records with `messages: [{"role":"user","content":"..."},{"role":"assistant","content":"..."}]`.
-
-Build a balanced corpus containing Saudi/Gulf Arabic, Modern Standard Arabic, English, programming languages, technical explanations, and natural dialogue. Keep source/license metadata alongside the dataset. Use only data you own or are licensed to train on. Remove credentials, personal data, and private Discord messages unless every affected person has explicitly consented.
-
-Do not download an enormous dataset directly onto the 20 GB bot host. The `datasets` package is an optional data-loading tool, not a dataset itself. Download only a small, inspected corpus that fits the available disk and RAM. Keep a separate untouched evaluation set; the trainer also reserves whole documents from the supplied folder for validation.
-
-## 2. Install
-
-Python 3.11+ is recommended. On the CPU-only Pterodactyl host, run the repository installer so PyTorch is installed from its CPU wheel index and the other dependencies are installed:
+After the dataset has downloaded and the Python environment is installed, run:
 
 ```bash
-bash scripts/install-astro-llm.sh
+npm run llm:train:full
 ```
 
-The dependency list is maintained in `requirements-astro-llm.txt`: PyTorch, FastAPI/Uvicorn, NumPy, Hugging Face Tokenizers and Datasets, SentencePiece, Safetensors, psutil, and orjson.
-
-For a manual installation, use a CPU-compatible PyTorch wheel first, then install the remaining requirements. Do not install a CUDA build on this CPU-only host.
-
-## 3. CPU smoke test
-
-Start with a tiny dataset and conservative settings to check that the training pipeline works without exhausting the host:
+Or directly:
 
 ```bash
-.venv/bin/python -m astro_llm.train --data ./datasets --output ./checkpoints/astro-small.pt --steps 100 --batch-size 1 --seq-len 128 --d-model 128 --layers 4 --heads 4 --kv-heads 2 --device cpu --eval-every 25 --save-every 100
+bash scripts/train-astro.sh
 ```
 
-This is a pipeline test, not meaningful large-scale training. CPU training can be very slow and will compete with the Discord bot for RAM and CPU. Run it during low traffic, monitor resource usage, and stop it if the bot becomes unstable. Keep the corpus small enough for the 20 GB disk allocation.
+The pipeline performs two stages in order:
 
-## 4. Longer CPU training and resume
+1. **Pretraining from random initialization** using next-byte prediction. It writes resumable base weights to `checkpoints/astro-small.pt`.
+2. **Supervised fine-tuning** on instruction/response records from the same JSONL corpus. It writes `checkpoints/astro-sft.pt`.
 
-Increase training gradually only after the smoke test succeeds. Keep batch size and sequence length small on this host. Resume from the latest saved checkpoint with the same architecture arguments and add `--resume`. `--steps` is the target total optimizer step, not additional steps. Checkpoints are atomically replaced and preserve optimizer state. If you change the architecture, start a new output checkpoint instead.
+Default settings are intentionally conservative for a CPU-only host: 128 hidden width, 4 layers, sequence length 256, batch size 1, and 2 CPU threads. Configure the run with environment variables:
 
-## 5. Read the metrics
+- `ASTRO_TRAIN_DATA` — input JSONL path (default `datasets/sft/instar.jsonl`).
+- `ASTRO_PRETRAIN_STEPS` — pretraining optimizer steps (default `5000`).
+- `ASTRO_SFT_STEPS` — supervised fine-tuning steps (default `1500`).
+- `ASTRO_TRAIN_SEQ_LEN` — sequence length (default `256`).
+- `ASTRO_TRAIN_THREADS` — PyTorch CPU threads (default `2`).
+- `ASTRO_TRAIN_RESUME=1` — resume pretraining from the existing base checkpoint.
+- `ASTRO_SFT_RESUME=1` — resume SFT from the existing SFT checkpoint.
 
-- `train_loss`: next-byte prediction loss on training data.
-- `validation_loss`: loss on held-out documents.
-- Both should trend down. A widening gap can indicate overfitting.
-- Lower loss does not prove factual accuracy, instruction following, safe behavior, or good code. Create a separate benchmark of questions and expected behaviors, then evaluate generations manually and automatically.
+The training command is deliberately separate from `npm start`: the bot will not unexpectedly consume CPU/RAM training on every restart. Run training during maintenance/low traffic. Checkpoints are written atomically and stay on the host; they are not committed to Git.
 
-## 6. Serve the checkpoint
+## Memory-bounded data handling
 
-```bash
-export ASTRO_LLM_CHECKPOINT=./checkpoints/astro-small.pt
-.venv/bin/python -m astro_llm.server
-```
+`astro_llm.train` streams JSONL, TXT, and Markdown records and writes token IDs to temporary uint16 memory-mapped files. It does not load the full 1+ GB JSONL dataset or all token IDs into RAM. Training samples are read from the memory maps. The temporary token cache is removed when the process exits.
 
-The checkpoint format remains compatible with `astro_llm.server`. The API returns HTTP 503 until a trained checkpoint exists. Do not commit large checkpoints or private datasets to Git; keep them on the host and back them up separately.
+`astro_llm.sft` indexes JSONL byte offsets, then reads selected records on demand instead of loading all instruction pairs into memory. It requires a completed compatible base checkpoint; it cannot fine-tune random weights as if they were pretrained.
 
-## Limits
+## Dataset
 
-Astro is a small research prototype, not a billion-parameter model. A few thousand steps on a tiny corpus will not create a powerful assistant. Training from scratch on a 12 GB CPU host is suitable only for small experiments and will be slow; it cannot realistically produce ChatGPT-scale quality. The current training script implements next-token pretraining only; it does not yet implement a separate SFT or preference-optimization stage.
+Astro's startup downloader obtains **ClusterlabAi/InstAr-500k**, published under Apache-2.0:
 
+`https://huggingface.co/datasets/ClusterlabAi/InstAr-500k`
 
-## 7. Download a small Arabic instruction dataset
+The complete decoded dataset is about 1.09 GB. It is stored at `datasets/sft/instar.jsonl`, not in Git. The downloader is data preparation only; the explicit training command above performs the actual optimizer updates.
 
-The repository includes a bounded downloader for **ClusterlabAi/InstAr-500k** (Apache-2.0). Its dataset card describes roughly 481k Arabic instruction/response rows. Start with only 10,000 rows on this 20 GB host:
+Use only data you own or are licensed to train on. Review the dataset card, retain attribution, and do not add private Discord messages, credentials, or personal data without appropriate consent.
 
-```bash
-.venv/bin/python -m astro_llm.download_instar --rows 10000 --output ./datasets/sft/instar.jsonl
-```
+## Checkpoints and inference
 
-Dataset page: https://huggingface.co/datasets/ClusterlabAi/InstAr-500k
+The base checkpoint is `checkpoints/astro-small.pt`. The SFT checkpoint is `checkpoints/astro-sft.pt`. The training script does not automatically switch the running inference server to the SFT checkpoint; evaluate it first, then set `ASTRO_LLM_CHECKPOINT` to the selected checkpoint when launching the server.
 
-Check the dataset card and retain attribution before use. The download is data preparation, not model training.
+## What this training can and cannot achieve
 
-## 8. Supervised fine-tuning (SFT)
+The current architecture is a small research model with a 259-token byte vocabulary. It is not a pretrained billion-parameter foundation model. Byte-level tokenization makes Arabic and English sequences much longer than modern subword tokenizers, and 12 GB RAM with CPU-only compute places a strict limit on training speed and achievable quality.
 
-SFT is a second stage and requires an already-trained Astro checkpoint with the matching small architecture (d_model=128, layers=4, heads=4, kv_heads=2). It cannot turn random weights into a capable assistant by itself.
-
-```bash
-.venv/bin/python -m astro_llm.sft --data ./datasets/sft/instar.jsonl --base-checkpoint ./checkpoints/astro-small.pt --output ./checkpoints/astro-sft.pt --steps 500 --batch-size 1 --seq-len 256 --threads 2 --save-every 50
-```
-
-Resume SFT by adding `--resume` with the same arguments. The trainer checks CPU and RAM pressure and pauses briefly when configured thresholds are exceeded. Run it only during low traffic; resource checks do not guarantee the Discord bot will remain responsive. The SFT checkpoint is a separate artifact and must be selected explicitly for inference after evaluation.
-
-
-## Full Arabic dataset (automatic on first startup)
-
-Astro downloads the complete public `ClusterlabAi/InstAr-500k` dataset automatically on the first `npm start` through `src/start-with-llm.js`. It streams the 481,281 rows into `datasets/sft/instar.jsonl`, preserves useful metadata, writes to a temporary file, then atomically renames it when complete. Later restarts skip the download if the final file exists.
-
-- Dataset card: https://huggingface.co/datasets/ClusterlabAi/InstAr-500k
-- License declared by the dataset publisher: Apache-2.0
-- Published download size: about 375 MB; decoded dataset size: about 1.09 GB.
-- Set `ASTRO_AUTO_DOWNLOAD_DATASET=0` to disable automatic download.
-- Manual download: `.venv/bin/python -m astro_llm.download_instar`
-- To replace an existing dataset: add `--force`.
-
-The dataset binary is deliberately **not committed to GitHub**: it is about 375 MB and is stored as a runtime data artifact on the server, not source code. GitHub repository storage is not an appropriate place for this corpus. The download is data preparation only; it does not train model weights.
-
-SFT still requires a compatible pretrained Astro checkpoint. The current project does not yet contain proof of a trained base checkpoint, so the downloaded corpus alone will not make the bot a trained assistant.
+Running this pipeline creates genuinely trained weights and can teach the prototype patterns present in its corpus. It does **not** make Astro equivalent to ChatGPT, and a falling loss does not prove factual accuracy, fluent conversation, or reliable code generation. Those require held-out evaluations and substantially more compute/data/model capacity. No external AI API is used by these training stages.
