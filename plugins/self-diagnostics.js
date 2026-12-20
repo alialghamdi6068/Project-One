@@ -1,5 +1,6 @@
 import os from "node:os";
 import path from "node:path";
+import config from "../config.js";
 import { auditProject } from "../src/project-audit.js";
 
 const OWNER_ID = "1293157778030071920";
@@ -83,6 +84,21 @@ export default {
           "Errors: " + report.counts.errors + " | Warnings: " + report.counts.warnings,
           ""
         ];
+        if (config.localModel?.enabled === true) {
+          const baseUrl = String(config.localModel.baseUrl || "").trim().replace(/\\/+$/, "");
+          try {
+            const headers = config.localModel.apiKey ? { authorization: "Bearer " + config.localModel.apiKey } : {};
+            const response = await fetch(baseUrl + "/models", { headers, signal: AbortSignal.timeout(5000) });
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            const payload = await response.json();
+            const models = Array.isArray(payload?.data) ? payload.data.map(item => item.id).filter(Boolean).slice(0, 8) : [];
+            lines.push("Local model endpoint: reachable" + (models.length ? " | models: " + models.join(", ") : "") + ".");
+          } catch (error) {
+            lines.push("Local model endpoint: unavailable — " + String(error?.message || error).slice(0, 180));
+          }
+        } else {
+          lines.push("Local model endpoint: disabled in config.localModel.enabled.");
+        }
         if (report.issues.length) {
           lines.push(...report.issues.slice(0, 24).map(formatIssue));
           if (report.issues.length > 24) lines.push("Additional issues omitted: " + (report.issues.length - 24));
