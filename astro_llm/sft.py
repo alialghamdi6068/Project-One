@@ -108,7 +108,8 @@ def main() -> None:
         if len(target) < 2 or len(target) > a.seq_len:
             return None
         prefix = tokenizer.encode("User:\n" + prompt + "\nAssistant:\n", add_special_tokens=False)
-        prefix = prefix[-max(0, a.seq_len - len(target)):]
+        prefix_budget = max(0, a.seq_len - len(target))
+        prefix = prefix[-prefix_budget:] if prefix_budget else []
         ids = [tokenizer.BOS] + prefix + target
         answer_start = 1 + len(prefix)
         x = ids[:-1]
