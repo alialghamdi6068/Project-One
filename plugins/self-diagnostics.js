@@ -1,4 +1,5 @@
 import os from "node:os";
+import fs from "node:fs/promises";
 import path from "node:path";
 import config from "../config.js";
 import { auditProject } from "../src/project-audit.js";
@@ -99,6 +100,12 @@ export default {
         } else {
           lines.push("Local model endpoint: disabled in config.localModel.enabled.");
         }
+        const dataRoot = path.resolve(process.env.ASTRO_DATA_DIR || path.join(process.cwd(), "data"));
+        const recoveryDir = path.join(dataRoot, "backups", "recovery");
+        try {
+          const preserved = (await fs.readdir(recoveryDir)).filter(name => name.endsWith(".corrupt")).slice(-12);
+          if (preserved.length) lines.push("Preserved damaged data copies: " + preserved.join(", "));
+        } catch {}
         if (report.issues.length) {
           lines.push(...report.issues.slice(0, 24).map(formatIssue));
           if (report.issues.length > 24) lines.push("Additional issues omitted: " + (report.issues.length - 24));
