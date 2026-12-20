@@ -12,6 +12,7 @@ app = FastAPI(title="Astro LLM API", version="0.1.0")
 TOKEN = AstroTokenizer()
 MODEL = None
 DEVICE = "cpu"
+HOST = os.getenv("ASTRO_LLM_HOST", "127.0.0.1")
 CHECKPOINT = Path(os.getenv("ASTRO_LLM_CHECKPOINT", "checkpoints/astro-small.pt"))
 API_KEY = os.getenv("ASTRO_LLM_API_KEY", "").strip()
 
@@ -42,6 +43,8 @@ class ChatRequest(BaseModel):
 
 @app.on_event("startup")
 def startup():
+    if HOST not in {"127.0.0.1", "localhost", "::1"} and not API_KEY:
+        raise RuntimeError("Set ASTRO_LLM_API_KEY before binding Astro LLM to a public interface.")
     load_model()
 
 @app.get("/health")
@@ -96,4 +99,4 @@ def reload_model(authorization: str | None = Header(default=None)):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("astro_llm.server:app", host=os.getenv("ASTRO_LLM_HOST","0.0.0.0"), port=int(os.getenv("ASTRO_LLM_PORT","8090")))
+    uvicorn.run("astro_llm.server:app", host=HOST, port=int(os.getenv("ASTRO_LLM_PORT","8090")))
