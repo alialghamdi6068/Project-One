@@ -24,6 +24,7 @@ import { createOwnerReporter, registerGuildReports } from "./owner-reports.js";
 import { normalizeBotPresence, buildDiscordPresence } from "./bot-presence.js";
 import { parseOwnerBotAction } from "./owner-bot-actions.js";
 import { buildDiscordMessageContext, buildDiscordProfileContext, getDiscordEmbedImageUrls } from "./message-context.js";
+import { inspectDiscordServer } from "./discord-server-intelligence.js";
 import { buildLanguageUnderstandingContext } from "./language-understanding.js";
 import { buildBotStaffIdentity, getBotStaffRole, parsePrivateNavigationRequest } from "./bot-navigation.js";
 import { createNeuralState, learnNeuralMemory, processNeuralInput, buildNeuralContext, buildNeuralSignalContext, buildNeuralCurriculumContext, getNeuralStats } from "./neural-network.js";
@@ -1193,63 +1194,21 @@ async function buildGuildServerContext(message, senderMember) {
   const guild = message.guild;
   if (!guild) return "";
   const isGuildOwner = message.author.id === guild.ownerId;
-  const canInspectInvites = isGuildOwner ||
-    Boolean(senderMember?.permissions?.has(PermissionsBitField.Flags.ManageGuild));
-  let members;
-  try {
-    members = await guild.members.fetch();
-  } catch (error) {
-    console.warn("[ASTRO] Could not fetch all guild members:", error.message);
-    members = guild.members.cache;
-  }
-  const bots = [...members.values()].filter(member => member.user.bot).slice(0, 100)
-    .map(member => member.user.tag + " (ID: " + member.id + ")");
-  const roles = [...guild.roles.cache.values()].filter(role => role.id !== guild.id)
-    .sort((a, b) => b.position - a.position).slice(0, 80)
-    .map(role => role.name + " (ID: " + role.id + ")");
-  const channels = [...guild.channels.cache.values()].slice(0, 100)
-    .map(channel => channel.name + " [" + channel.type + "] (ID: " + channel.id + ")");
+  const botPermissions = guild.members.me?.permissions;
   const lines = [
-    "[LIVE DISCORD SERVER CONTEXT — fetched from this guild]",
-    "Server name: " + guild.name,
-    "Server ID: " + guild.id,
-    "Server owner ID: " + guild.ownerId,
-    "Server icon URL: " + (guild.iconURL({ size: 1024 }) || "No icon"),
-    "Description: " + (guild.description || "No description"),
-    "Member count: " + (guild.memberCount ?? "Unknown"),
-    "Requester is actual server owner: " + (isGuildOwner ? "YES" : "NO"),
-    "Requester has Administrator: " + Boolean(senderMember?.permissions?.has(PermissionsBitField.Flags.Administrator)),
-    "Requester has ManageGuild: " + Boolean(senderMember?.permissions?.has(PermissionsBitField.Flags.ManageGuild)),
-    "Fetched bot count (list capped at 100): " + bots.length,
-    "Bots: " + (bots.join("; ") || "No bots found in available member data"),
-    "Roles (up to 80): " + (roles.join("; ") || "None"),
-    "Channels (up to 100): " + (channels.join("; ") || "None"),
-    "Boost tier: " + guild.premiumTier,
-    "Boost count: " + guild.premiumSubscriptionCount,
-    "Verification level: " + guild.verificationLevel,
-    "Server features: " + (guild.features.join(", ") || "None")
+    "[LIVE DISCORD SERVER OVERVIEW]",
+    "The following is a live inspection of resources ASTRO can access. It is not a complete view of private resources hidden by Discord permissions.",
+    "Requester is guild owner: " + isGuildOwner,
+    "Requester permissions: " + (senderMember?.permissions?.toArray?.().join(", ") || "unavailable"),
+    "ASTRO permissions: " + (botPermissions?.toArray?.().join(", ") || "unavailable")
   ];
-  if (canInspectInvites) {
-    const botMember = guild.members.me;
-    const canFetch = botMember?.permissions?.has(PermissionsBitField.Flags.ManageGuild) ||
-      botMember?.permissions?.has(PermissionsBitField.Flags.ManageChannels);
-    if (canFetch) {
-      try {
-        const invites = await guild.invites.fetch();
-        lines.push("Existing invites: " + ([...invites.values()].slice(0, 80)
-          .map(invite => invite.url + " (uses: " + (invite.uses ?? "unknown") + ", channel: " + (invite.channel?.name || "unknown") + ")")
-          .join("; ") || "No invites found"));
-      } catch (error) {
-        lines.push("Existing invites unavailable: " + error.message);
-      }
-    } else {
-      lines.push("Existing invites unavailable: ASTRO lacks ManageGuild or ManageChannels.");
-    }
-  } else {
-    lines.push("Existing invites hidden: requester is not the server owner or a ManageGuild administrator.");
+  try {
+    lines.push(await inspectDiscordServer(guild, { scope: "all" }));
+  } catch (error) {
+    lines.push("Live server inspection failed: " + String(error.message || error).slice(0, 300));
   }
-  lines.push("[END LIVE DISCORD SERVER CONTEXT]");
-  return lines.join("\n");
+  lines.push("[END LIVE DISCORD SERVER OVERVIEW]");
+  return lines.join("\n").slice(0, 48000);
 }
 
 async function askAstro(message, referencedMessage = null) {
@@ -1428,6 +1387,17 @@ async function askAstro(message, referencedMessage = null) {
         },
         required: ["action"]
       }
+    }, {
+      name: "inspect_discord_server",
+      description: "Inspect live Discord server resources. Use this whenever the user asks what exists, asks about a server feature, or before acting when more context is needed. Can inspect all resources or a focused area; do not assume an unlisted resource is absent.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          scope: { type: "STRING", enum: ["all","roles","channels","members","expressions","events","automod","bans","invites"], description: "Resource family to inspect. Use all for a full inventory." },
+          query: { type: "STRING", description: "Optional name, ID, or text to filter inspected resources." }
+        },
+        required: ["scope"]
+      }
     }]
   }] : [];
   const ownerRepositoryTools = owner(message.author.id) ? [{
@@ -1471,7 +1441,16 @@ async function askAstro(message, referencedMessage = null) {
   const toolResponseParts = [];
   for (const call of requestedCalls.slice(0, 4)) {
     let toolResult;
-    if (call.name === "manage_discord_server" && message.guild) {
+    if (call.name === "inspect_discord_server" && message.guild) {
+      try {
+        toolResult = { ok: true, result: await inspectDiscordServer(message.guild, {
+          scope: String(call.args?.scope || "all"),
+          query: String(call.args?.query || "")
+        }) };
+      } catch (error) {
+        toolResult = { ok: false, error: String(error.message || error).slice(0, 500) };
+      }
+    } else if (call.name === "manage_discord_server" && message.guild) {
       try {
         const result = await handleConversationalModeration(message, call.args ?? {});
         toolResult = { ok: result !== false, result: result === false ? "Action was not executed." : String(result) };
