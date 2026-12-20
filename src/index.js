@@ -1608,10 +1608,6 @@ client.on(Events.MessageCreate, async message => {
       : null;
     const isDirectMessage = !message.guildId;
     const isConfiguredAiChannel = Boolean(message.guildId && guildSettings[message.guildId]?.aiChannelId === message.channelId);
-    if (message.guildId) {
-      const monitorSettings = guildSettings[message.guildId]?.messageMonitoring;
-      if (monitorSettings?.enabled) await inspectMonitoredMessage(message, monitorSettings);
-    }
     const isBotMention = message.mentions.users.has(client.user.id);
     const isReplyToAstro = referencedMessage?.author?.id === client.user.id;
     const operatorPermissions = message.member?.permissions;
@@ -1645,6 +1641,10 @@ client.on(Events.MessageCreate, async message => {
     }
 
     if (message.guildId && active(serverBlacklist[message.guildId])) return;
+    if (message.guildId) {
+      const monitorSettings = guildSettings[message.guildId]?.messageMonitoring;
+      if (monitorSettings?.enabled) await inspectMonitoredMessage(message, monitorSettings);
+    }
 
     if (owner(message.author.id)) {
       const ownerFileRequest = parseOwnerFileRequest(message.content.replace(/<@!?\d+>/g, "").trim());
