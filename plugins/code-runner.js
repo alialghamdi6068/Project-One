@@ -15,6 +15,7 @@ function runInDocker(language, source) {
     const containerName = "astro-code-" + randomUUID();
     const stopContainer = () => {
       const stopper = spawn("docker", ["kill", containerName], { stdio: "ignore", windowsHide: true });
+      stopper.on("error", () => {});
       stopper.unref?.();
     };
     const args = [
