@@ -316,11 +316,22 @@ async function generateWithProviders(options) {
       const generated = await localModel(options);
       return { ...generated, provider: "Astro LLM", needsFallback: false };
     } catch (error) {
-      reportOwnerError("Astro LLM inference failed", error);
+      reportOwnerError("Astro LLM inference failed; switching to native hybrid core", error);
+      // A missing/untrained checkpoint must not disable replies. Keep all requests
+      // on Astro's built-in local path until a trained checkpoint is available.
+      const fallback = await hybridCore.generate({
+        request: options.request,
+        userText: options.userText,
+        message: options.message,
+        history: options.history
+      });
       return {
-        response: { text: "نموذج Astro LLM غير متاح حالياً. تأكد أن خادم Astro شغّال وأن checkpoint مدرّب موجود، ثم جرّب مرة ثانية." },
-        provider: "Astro LLM unavailable",
-        needsFallback: true
+        ...fallback,
+        provider: fallback.provider || "ASTRO Hybrid (local fallback)",
+        diagnostics: {
+          ...(fallback.diagnostics || {}),
+          localCheckpointUnavailable: true
+        }
       };
     }
   }
