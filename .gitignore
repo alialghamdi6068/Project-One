@@ -3,3 +3,7 @@ data/
 *.log
 .DS_Store
 config.local.js
+checkpoints/
+.venv/
+__pycache__/
+*.py[cod]
