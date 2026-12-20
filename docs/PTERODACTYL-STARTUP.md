@@ -17,16 +17,9 @@ if [ -n "${UNNODE_PACKAGES:-}" ]; then
   /usr/local/bin/npm uninstall ${UNNODE_PACKAGES}
 fi
 
-if [ ! -x .venv/bin/python ]; then
-  python3 -m venv .venv
-fi
-
-if [ ! -f .venv/.astro-llm-requirements ] || ! cmp -s requirements-astro-llm.txt .venv/.astro-llm-requirements; then
-  .venv/bin/python -m pip install --disable-pip-version-check --upgrade pip
-  .venv/bin/python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torch>=2.3.0'
-  .venv/bin/python -m pip install --disable-pip-version-check 'fastapi>=0.115.0' 'uvicorn[standard]>=0.30.0'
-  cp requirements-astro-llm.txt .venv/.astro-llm-requirements
-fi
+# Install the CPU-only Astro LLM runtime with temporary files stored
+# inside this Pterodactyl server's allocated disk space.
+bash scripts/install-astro-llm.sh
 
 if [ -f /home/container/package.json ]; then
   /usr/local/bin/npm install --no-audit --no-fund
