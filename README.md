@@ -82,7 +82,7 @@ For the Pterodactyl startup command, automatic CPU-only Astro LLM dependency ins
 - Architecture: UTF-8 byte tokenizer, causal decoder blocks, Rotary Position Embeddings (RoPE), Grouped-Query Attention, RMSNorm, SwiGLU feed-forward layers, tied token embeddings, and an autoregressive training/inference pipeline.
 - The Discord bot connects to the Astro inference API at http://127.0.0.1:8090/v1 by default. Set localModel.baseUrl and localModel.apiKey in config.local.js when hosting the model on a separate GPU server.
 - Install Python dependencies: python -m pip install -r requirements-astro-llm.txt
-- Train on a licensed corpus: python -m astro_llm.train --data ./datasets --output ./checkpoints/astro-small.pt --steps 5000 --device auto
+- Training guide, smoke-test command, resume support, and dataset licensing checklist: see [astro_llm/README.md](astro_llm/README.md) and [astro_llm/DATASET_POLICY.md](astro_llm/DATASET_POLICY.md). The trainer reserves held-out documents for validation.
 - Start the model API: set ASTRO_LLM_CHECKPOINT to the checkpoint path, optionally set ASTRO_LLM_API_KEY, then run python -m astro_llm.server.
 - The API returns HTTP 503 until a trained checkpoint exists. Random initialization is never presented as a working trained model.
 - No training corpus, pretrained weights, or billion-example dataset is included. Model quality depends on the actual licensed tokens, training compute, and evaluation. A GPU host is required for meaningful scaling.
