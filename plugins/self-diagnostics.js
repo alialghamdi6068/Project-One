@@ -79,7 +79,7 @@ export default {
         const lines = [
           "Startup source audit finished.",
           "Project: " + path.basename(process.cwd()),
-          "Files checked: JavaScript files under src/, plugins/, test/, plus required root files.",
+          "Files checked: JavaScript syntax, relative imports, required root files, selected dependencies, and persistent JSON data (backups excluded).",
           "Errors: " + report.counts.errors + " | Warnings: " + report.counts.warnings,
           ""
         ];
