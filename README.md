@@ -72,6 +72,10 @@ Durations accept m (minutes), h (hours), or d (days), such as 10m, 2h, and 7d. L
 
 Server blacklist does not delete channels, roles, or member data. ASTRO leaves the blocked server and leaves again if invited while the blacklist is active. Removing the entry or letting it expire allows future invitations; it does not automatically rejoin.
 
+## Hosting startup
+
+For the Pterodactyl startup command, automatic CPU-only Astro LLM dependency installation, and the complete environment-variable list, see [docs/PTERODACTYL-STARTUP.md](docs/PTERODACTYL-STARTUP.md). The startup process preserves the existing `data/` directory and does not reset bot data.
+
 ## Astro LLM
 
 - Astro LLM is an independently implemented decoder-only Transformer in astro_llm/. It does not call Gemini, Groq, or another hosted LLM.
