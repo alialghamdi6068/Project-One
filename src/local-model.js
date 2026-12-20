@@ -102,8 +102,8 @@ function convertContents(contents = []) {
 
 export function createLocalModel({
   enabled = false,
-  baseUrl = "http://127.0.0.1:8080/v1",
-  model = "astro-local",
+  baseUrl = "http://127.0.0.1:8090/v1",
+  model = "astro-llm",
   apiKey = "",
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxTokens = 1024,
@@ -166,7 +166,7 @@ export function createLocalModel({
           text: typeof message.content === "string" ? message.content : "",
           functionCalls
         },
-        provider:"ASTRO Local"
+        provider:"Astro LLM"
       };
     } finally {
       clearTimeout(timer);
