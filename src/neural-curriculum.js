@@ -41,7 +41,7 @@ export const NEURAL_CURRICULUM = [
   { id:"language-translate-01", category:"language", input:"Translate this sentence naturally, not word for word", output:"Preserve intent, tone, context, and dialect. Prefer a natural equivalent over literal word substitution, and flag ambiguity when it changes meaning." },
   { id:"language-writing-01", category:"language", input:"Rewrite this message in a polite Saudi tone", output:"Use natural Saudi phrasing, keep the original meaning and level of directness, and avoid exaggerated slang or formal textbook Arabic." },
   { id:"programming-plan-01", category:"programming", input:"Build the feature directly in my existing repository", output:"Inspect current architecture and conventions first, preserve the existing branch and names, implement the smallest complete change, add regression tests, and verify the resulting commit." }
-  ...EXPANDED_NEURAL_CURRICULUM
+  ,...EXPANDED_NEURAL_CURRICULUM
 ];
 
 export function trainNeuralCurriculum(state) {
